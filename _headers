@@ -1,0 +1,9 @@
+# Netlify 响应头规则：站点根目录 _headers
+# 目的：/data/** 下的静态数据（棱堡 cdk 码表、股市风云录活动配置等）允许任意来源的网页脚本读取。
+# 这些文件都是公开只读数据，放开 CORS 不会泄露任何密钥。
+
+/data/*
+  Access-Control-Allow-Origin: *
+  Access-Control-Allow-Methods: GET, HEAD, OPTIONS
+  Access-Control-Allow-Headers: *
+  Access-Control-Max-Age: 86400
