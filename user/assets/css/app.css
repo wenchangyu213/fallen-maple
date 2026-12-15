@@ -108,11 +108,11 @@ a {
 /* 顶栏品牌标识：只在没有返回按钮的顶层页（首页 / 游戏 / 我的）出现 */
 .topbar__brand {
   position: absolute;
-  left: 14px;
+  left: 12px;
   top: 50%;
   transform: translateY(-50%);
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   display: none;
 }
 
