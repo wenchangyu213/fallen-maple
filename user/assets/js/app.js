@@ -875,6 +875,17 @@
       '</div>';
   }
 
+  /**
+   * 下载地址：正常走 PGYER 直装包（302 到签名 APK，点击即下载）；
+   * iOS 拿 APK 装不上，退回分发页，由 PGYER 给出对应的安装/查看引导。
+   */
+  function downloadHrefOf(game) {
+    if (!game) return '';
+    var ios = /iPad|iPhone|iPod/.test(navigator.userAgent || '');
+    if (ios && game.pageUrl) return game.pageUrl;
+    return game.downloadUrl || game.pageUrl || '';
+  }
+
   function renderGames() {
     setHeader({ title: '游戏作品', docTitle: '游戏作品' });
     var games = contentOf().games;
@@ -896,8 +907,8 @@
                 '<span>更新 ' + escapeHtml(game.updated || '—') + '</span>' +
               '</div>' +
             '</div>' +
-            (game.taptapUrl
-              ? '<a class="game__go" href="' + escapeHtml(game.taptapUrl) + '" target="_blank" rel="noopener">去 TapTap</a>'
+            (downloadHrefOf(game)
+              ? '<a class="game__go" href="' + escapeHtml(downloadHrefOf(game)) + '" download rel="noopener">点击下载</a>'
               : '') +
           '</article>';
         }).join('') + '</div>'

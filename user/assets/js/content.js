@@ -31,8 +31,11 @@
       heat: '20.8k',
       follow: '16.6k',
       updated: '2026-11-26',
-      version: '1.0.30(31)',
-      taptapUrl: 'https://www.taptap.cn/app/1060843'
+      version: '1.0.48(1048)',
+      // PGYER 直装包：/app/install/<aKey> 会 302 到带签名的 APK 直链，点击即下载
+      downloadUrl: 'https://www.pgyer.com/app/install/1dd8c358859a16776cdb8d24161c50d9',
+      // 分发页：iOS 或需要看版本信息时用它
+      pageUrl: 'https://www.pgyer.com/capital-saga'
     }
   ];
 

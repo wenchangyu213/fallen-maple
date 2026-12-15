@@ -42,7 +42,7 @@ user/
 | 小程序页面 | 网页路由 | 说明 |
 | --- | --- | --- |
 | `pages/index` | `/user/home` | 首页：活动 Banner 轮播（数据取自 `/homeConfig`，失败回退本地 `content.js`）+ 精选内容卡片列表 + 空态 |
-| `pages/games` | `/user/games` | 游戏作品列表（图标、名称、标签、简介、热度 / 关注 / 更新），点击跳转 TapTap 新窗口打开 |
+| `pages/games` | `/user/games` | 游戏作品列表（图标、名称、标签、简介、热度 / 关注 / 更新）；「点击下载」直连 PGYER 直装包（`/app/install/<aKey>` 会 302 到签名 APK），iOS 退回 PGYER 分发页 |
 | `pages/user`（未登录） | `/user/login` | 账号密码登录、协议勾选，注册 / 忘记密码 / 登录说明入口 |
 | `pages/user`（已登录） | `/user/mine` | 用户中心：信息卡（头像、昵称、账号、ID、刷新）+ 积分 / 等级 / 邮箱三格 + 功能宫格 + 关于 + 退出登录 |
 | `pages/user-register` | `/user/register` | 账号 / 密码 / 重复密码 / 昵称 |
