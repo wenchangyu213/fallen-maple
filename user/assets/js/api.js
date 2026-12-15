@@ -87,8 +87,8 @@
   }
 
   // 直连地址（同源代理不可用时的兜底）
-  function directUrl(path) {
-    var base = CFG.originHost.replace(/\/?$/, '/');
+  function directUrl(path, useBase) {
+    var base = (useBase || CFG.originHost).replace(/\/?$/, '/');
     if (path === CFG.host) return base;
     if (/^https?:\/\//.test(path)) return path;
     return base + String(path).replace(/^\/+/, '');
@@ -99,11 +99,17 @@
    * 若代理不存在（静态托管没部署 _worker.js，返回 404 或网页），自动退回直连后端再试一次；
    * 直连仍失败时会提示「后端未开启 CORS」，便于定位。
    */
+  var directBase = null; // 直连兜底成功后记住，本页后续请求直接直连，不再每次白试一次代理
+
   function post(path, payload) {
+    if (directBase) return send(directUrl(path, directBase), payload);
     return send(url(path), payload).catch(function (error) {
       var proxied = CFG.host !== CFG.originHost;
       if (error && error.message === PROXY_MISS && proxied) {
-        return send(directUrl(path), payload);
+        return send(directUrl(path), payload).then(function (json) {
+          directBase = CFG.originHost;
+          return json;
+        });
       }
       if (error && error.message === PROXY_MISS) {
         throw new Error('接口未连通：当前站点没有同源代理，请部署 _worker.js，或改用 node server.js 本地预览');
