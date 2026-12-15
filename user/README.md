@@ -38,15 +38,17 @@ user/
 
 | 小程序页面 | 网页路由 | 说明 |
 | --- | --- | --- |
-| `pages/user`（未登录） | `#/login` | 账号密码登录、协议勾选，注册 / 忘记密码 / 登录说明入口 |
-| `pages/user`（已登录） | `#/mine` | 用户中心：信息卡（头像、昵称、账号、ID、刷新）+ 积分 / 等级 / 邮箱三格 + 功能宫格 + 关于 + 退出登录 |
-| `pages/user-register` | `#/register` | 账号 / 密码 / 重复密码 / 昵称 |
-| `pages/user-excdk` | `#/cdk` | 兑换 CDK |
-| `pages/user-modifypassword` | `#/pass` | 修改密码（成功后自动退出，需用新密码重新登录） |
-| `pages/user-bindemail` | `#/email` | 绑定 / 更换邮箱（先发验证码，再提交验证码） |
-| `pages/user-retPass` | `#/reset` | 邮箱验证码找回密码（需先绑定邮箱，新密码可一键复制） |
-| `pages/user-policy` | `#/policy/:type` | 用户协议（0）、隐私政策（1）、登录说明（2） |
+| `pages/user`（未登录） | `/user/login` | 账号密码登录、协议勾选，注册 / 忘记密码 / 登录说明入口 |
+| `pages/user`（已登录） | `/user/mine` | 用户中心：信息卡（头像、昵称、账号、ID、刷新）+ 积分 / 等级 / 邮箱三格 + 功能宫格 + 关于 + 退出登录 |
+| `pages/user-register` | `/user/register` | 账号 / 密码 / 重复密码 / 昵称 |
+| `pages/user-excdk` | `/user/cdk` | 兑换 CDK |
+| `pages/user-modifypassword` | `/user/pass` | 修改密码（成功后自动退出，需用新密码重新登录） |
+| `pages/user-bindemail` | `/user/email` | 绑定 / 更换邮箱（先发验证码，再提交验证码） |
+| `pages/user-retPass` | `/user/reset` | 邮箱验证码找回密码（需先绑定邮箱，新密码可一键复制） |
+| `pages/user-policy` | `/user/policy/:type` | 用户协议（0）、隐私政策（1）、登录说明（2） |
 | `pages/user-bindwx` | — | 微信登录 / 绑定微信属平台专有能力，网页版不迁移 |
+
+路由用 History API（地址里没有 `#`）：`/user/login`、`/user/mine`、`/user/policy/0` 都是可直接分享、可直接刷新的真实路径。旧的 `#/xxx` 链接打开后会自动换成 `/user/xxx`。深层路由靠 `index.html` 里注入的 `<base>` 保证 `assets/` 相对路径不跑偏；Netlify 侧由 `_redirects` 把这些路径回落到 `index.html`，本地 `node server.js` 也对无扩展名路径做同样回落。
 
 登录状态存 `localStorage`（`AuthToken` / `LocalUser` / `AvatarUrl` / `PolicyAgreed`），键名与小程序 `wx.getStorageSync` 一致。
 
