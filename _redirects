@@ -1,2 +1,13 @@
 # Netlify 同源代理：/user/api/* 转发到后端，避免浏览器跨域与预检
-/user/api/*  https://fd2w7fqcbxn5tjonr2eyg5rdk40tylhh.lambda-url.ap-northeast-1.on.aws/:splat  200
+/user/api/*      https://fd2w7fqcbxn5tjonr2eyg5rdk40tylhh.lambda-url.ap-northeast-1.on.aws/:splat  200
+
+# 前端路由（无 # 的干净链接）：这些路径没有实体文件，统一回落到单页入口
+/user/login      /user/index.html  200
+/user/register   /user/index.html  200
+/user/mine       /user/index.html  200
+/user/cdk        /user/index.html  200
+/user/pass       /user/index.html  200
+/user/reset      /user/index.html  200
+/user/email      /user/index.html  200
+/user/policy     /user/index.html  200
+/user/policy/*   /user/index.html  200

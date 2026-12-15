@@ -79,6 +79,15 @@ function serveStatic(req, res) {
 
   fs.readFile(filePath, (err, data) => {
     if (err) {
+      // 干净链接（无 #）的深链路：没有扩展名就回落到单页入口，交给前端路由
+      if (!path.extname(filePath)) {
+        fs.readFile(path.join(ROOT, 'index.html'), (e2, html) => {
+          if (e2) { res.writeHead(500).end('index.html 读取失败'); return; }
+          res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store' });
+          res.end(html);
+        });
+        return;
+      }
       res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end('<h1>404</h1><p>未找到：' + pathname + '</p>');
       return;

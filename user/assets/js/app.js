@@ -805,29 +805,51 @@
     document.title = pageTitle ? pageTitle + ' · 落饼枫林' : '落饼枫林';
   }
 
-  function parseHash() {
-    var raw = (location.hash || '').replace(/^#\/?/, '');
-    var parts = raw.split('/');
+  /* 路径式路由（无 #）：/user/login、/user/mine、/user/policy/0 …
+     BASE 是 index.html 所在目录，用 History API 跳转，刷新由托管方回落到 index.html */
+
+  var BASE = (function () {
+    var p = location.pathname.replace(/index\.html$/, '');
+    if (/\/$/.test(p)) return p;
+    var m = p.match(/^(.*\/)(login|register|mine|cdk|pass|reset|email|policy)(\/[^\/]*)?$/);
+    return m ? m[1] : p.replace(/[^\/]*$/, '');
+  })();
+
+  function parsePath() {
+    var tail = location.pathname;
+    if (BASE !== '/' && tail.indexOf(BASE) === 0) tail = tail.slice(BASE.length);
+    else tail = tail.replace(/^\//, '');
+    tail = tail.replace(/index\.html$/, '').replace(/^\/+|\/+$/g, '');
+    var parts = tail.split('/');
     return { name: parts[0] || '', param: parts[1] || '' };
   }
 
+  function hrefFor(path) {
+    return BASE + String(path || '').replace(/^#?\/+/, '');
+  }
+
   function navigate(path, replace) {
-    var hash = '#/' + path.replace(/^#?\/?/, '');
-    if (location.hash === hash) { render(); return; }
+    var target = hrefFor(path);
+    if (location.pathname === target && !location.hash) { render(); return; }
     if (replace) {
       try {
-        history.replaceState(null, '', hash);
+        history.replaceState(null, '', target);
         render();
         return;
       } catch (e) {
         // file:// 下部分浏览器禁止 replaceState，退回普通跳转
       }
     }
-    location.hash = hash;
+    try {
+      history.pushState(null, '', target);
+      render();
+    } catch (e) {
+      location.href = target;
+    }
   }
 
   function render() {
-    var route = parseHash();
+    var route = parsePath();
     var name = ROUTES[route.name] ? route.name : (state.user ? 'mine' : 'login');
     var def = ROUTES[name];
 
@@ -920,7 +942,7 @@
     if (agreeRow && name === 'agree') agreeRow.classList.remove('is-invalid');
   });
 
-  window.addEventListener('hashchange', render);
+  window.addEventListener('popstate', render);
 
   /* ============================ 启动 ============================ */
 
@@ -929,11 +951,21 @@
     Store.remove(K.token);
   }
 
-  if (!location.hash) {
+  // 兼容旧的 #/xxx 链接：直接换成干净路径，不留在历史里
+  if (/^#\//.test(location.hash || '')) {
     try {
-      history.replaceState(null, '', '#/' + (state.user ? 'mine' : 'login'));
+      history.replaceState(null, '', hrefFor(location.hash.replace(/^#\/?/, '')));
     } catch (e) {
-      location.hash = '#/' + (state.user ? 'mine' : 'login');
+      location.hash = '';
+    }
+  }
+
+  // 根路径（/user/ 或 /）落到默认页，地址栏也变成 /user/login 或 /user/mine
+  if (!parsePath().name) {
+    try {
+      history.replaceState(null, '', hrefFor(state.user ? 'mine' : 'login'));
+    } catch (e) {
+      // 忽略：无 History 权限时保持根路径也能渲染
     }
   }
 
