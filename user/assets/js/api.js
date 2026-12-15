@@ -1,0 +1,202 @@
+/**
+ * 落饼枫林 · 个人中心网页版 · 接口层
+ * 对应小程序 pages/user/* 中的 wx.request 调用
+ */
+(function () {
+  'use strict';
+
+  var CFG = window.APP_CONFIG;
+  var TIMEOUT = 15000;
+
+  /* ---------------- 本地存储 ---------------- */
+
+  var Store = {
+    get: function (key, fallback) {
+      try {
+        var raw = localStorage.getItem(key);
+        if (raw === null) return fallback;
+        try { return JSON.parse(raw); } catch (e) { return raw; }
+      } catch (e) {
+        return fallback;
+      }
+    },
+    set: function (key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* 隐私模式忽略 */ }
+    },
+    remove: function (key) {
+      try { localStorage.removeItem(key); } catch (e) { /* 忽略 */ }
+    }
+  };
+
+  /* ---------------- RSA 加密（与小程序 encryptRSA 等价） ---------------- */
+
+  var encryptor = null;
+
+  function rsaEncrypt(text) {
+    if (!window.JSEncrypt) throw new Error('加密组件未加载，请检查 jsencrypt.min.js');
+    if (!encryptor) {
+      encryptor = new window.JSEncrypt();
+      encryptor.setPublicKey(CFG.rsaPublicKey);
+    }
+    var out = encryptor.encrypt(text);
+    if (!out) throw new Error('密码加密失败，请重试');
+    return out;
+  }
+
+  /* ---------------- 请求 ---------------- */
+
+  function url(path) {
+    if (/^https?:\/\//.test(path) || path.charAt(0) === '/') return path;
+    return CFG.host.replace(/\/?$/, '/') + path.replace(/^\//, '');
+  }
+
+  function post(path, payload) {
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, TIMEOUT) : null;
+
+    return fetch(url(path), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+      signal: controller ? controller.signal : undefined,
+      mode: 'cors',
+      credentials: 'omit'
+    }).then(function (res) {
+      if (timer) clearTimeout(timer);
+      if (!res.ok) throw new Error('服务异常（HTTP ' + res.status + '），请稍后重试');
+      return res.text().then(function (text) {
+        try {
+          return JSON.parse(text);
+        } catch (e) {
+          throw new Error('返回数据格式异常，请稍后重试');
+        }
+      });
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      if (err && err.name === 'AbortError') throw new Error('请求超时，请检查网络后重试');
+      throw new Error('网络请求失败：请检查网络，或确认接口已允许跨域访问');
+    });
+  }
+
+  /* ---------------- 业务接口 ---------------- */
+
+  // 登录返回里的 token 字段名不完全固定，逐层兜底取一次
+  function pickToken(payload, depth) {
+    depth = depth || 0;
+    if (!payload || typeof payload !== 'object' || depth > 2) return '';
+
+    var keys = ['token', 'Token', 'authToken', 'auth_token', 'accessToken',
+                'access_token', 'session', 'sessionId', 'ticket'];
+    for (var i = 0; i < keys.length; i++) {
+      var value = payload[keys[i]];
+      if ((typeof value === 'string' || typeof value === 'number') && value !== '') return String(value);
+    }
+
+    var nests = ['user', 'data', 'info', 'ret', 'detail'];
+    for (var j = 0; j < nests.length; j++) {
+      var nested = pickToken(payload[nests[j]], depth + 1);
+      if (nested) return nested;
+    }
+    return '';
+  }
+
+  // 统一响应信封：{ retData: { data, errCode, errMsg } }，errCode 为 0 视为成功
+  function unwrap(data) {
+    var ret = data && data.retData;
+    if (!ret || typeof ret !== 'object') throw new Error('返回数据异常，请稍后重试');
+    var code = ret.errCode;
+    var ok = code === 0 || code === '0' || ret.result === 'Success';
+    if (!ok) throw new Error(ret.errMsg || ret.msg || '操作失败，请稍后重试');
+    if (ret.data && typeof ret.data === 'object') return ret.data;
+    if (ret.res && typeof ret.res === 'object') return ret.res;
+    return ret;
+  }
+
+  // 普通帐号登录：cmd = fallenmaple_normalLogin
+  function normalLogin(account, password) {
+    return post(CFG.host, {
+      cmd: 'fallenmaple_normalLogin',
+      user: account,
+      pass: rsaEncrypt(password)
+    }).then(function (data) {
+      window.__lastAuthResponse = data;
+      var user = unwrap(data);
+      var token = pickToken(user) || pickToken(data && data.retData);
+      return { token: token, user: user };
+    });
+  }
+
+  // 注册：cmd = fallenmaple_register
+  function register(account, password, nickname) {
+    return post(CFG.host, {
+      cmd: 'fallenmaple_register',
+      user: account,
+      pass: rsaEncrypt(password),
+      repass: '',
+      name: nickname
+    }).then(unwrap);
+  }
+
+  // 每日签到：cmd = fallenmaple_dailyCheckin，返回 { bonusgrade, addBonusgrade }
+  function dailyCheckin(token) {
+    return post(CFG.host, {
+      cmd: 'fallenmaple_dailyCheckin',
+      token: token
+    }).then(unwrap);
+  }
+
+  // 旧版 REST 接口，同样使用 { retData: { data, errCode, errMsg } } 信封
+  function legacy(name, payload) {
+    var path = CFG.endpoints[name];
+    if (!path) return Promise.reject(new Error('接口未配置'));
+    return post(path, payload).then(unwrap);
+  }
+
+  // 以下为子页面接口，参数与小程序保持一致
+  function exCdk(token, user, cdk) {
+    return legacy('exCDK', { user: user, cdk: cdk, token: token });
+  }
+  function modifyPass(token, user, oldp, newp) {
+    return legacy('modifyPass', { user: user, oldp: oldp, newp: newp, token: token });
+  }
+  function sendBindCode(token, user, name, email) {
+    return legacy('sendEmail', { user: user, name: name || '', email: email, token: token });
+  }
+  function bindEmail(token, user, code) {
+    return legacy('bindEmail', { user: user, code: code, token: token });
+  }
+  function sendResetCode(user, email) {
+    return legacy('sendRetpEmail', { user: user, email: email });
+  }
+  function resetPass(user, email, code) {
+    return legacy('retriPass', { user: user, email: email, code: code });
+  }
+
+  // 用 Token 拉取最新用户资料
+  function tokenLogin(token) {
+    return legacy('getLogin', { token: token });
+  }
+
+  // 用帐号换取资料
+  function userInfo(user) {
+    return legacy('getUser', { user: user });
+  }
+
+  window.Api = {
+    Store: Store,
+    rsaEncrypt: rsaEncrypt,
+    unwrap: unwrap,
+    normalLogin: normalLogin,
+    register: register,
+    dailyCheckin: dailyCheckin,
+    legacy: legacy,
+    exCdk: exCdk,
+    modifyPass: modifyPass,
+    sendBindCode: sendBindCode,
+    bindEmail: bindEmail,
+    sendResetCode: sendResetCode,
+    resetPass: resetPass,
+    tokenLogin: tokenLogin,
+    userInfo: userInfo
+  };
+})();

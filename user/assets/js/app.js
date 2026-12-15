@@ -1,0 +1,942 @@
+/**
+ * 落饼枫林 · 个人中心网页版
+ * 由小程序 pages/user（登录 / 注册 / 个人中心 / 兑换 CDK / 协议）迁移
+ */
+(function () {
+  'use strict';
+
+  var CFG = window.APP_CONFIG;
+  var Api = window.Api;
+  var Store = Api.Store;
+  var K = CFG.storageKeys;
+
+  var DEFAULT_AVATAR = 'assets/img/default_head.jpg';
+
+  var state = {
+    user: Store.get(K.user, null),
+    token: Store.get(K.token, '') || '',
+    agreed: Store.get(K.agree, false) === true,
+    lastAccount: ''
+  };
+
+  var el = {
+    shell: document.querySelector('.shell'),
+    topbar: document.getElementById('topbar'),
+    view: document.getElementById('view'),
+    title: document.getElementById('topbar-title'),
+    back: document.getElementById('btn-back'),
+    action: document.getElementById('topbar-action'),
+    toast: document.getElementById('toast'),
+    loading: document.getElementById('loading'),
+    loadingText: document.getElementById('loading-text')
+  };
+
+  /* ============================ 通用 UI ============================ */
+
+  var toastTimer = null;
+
+  function toast(message, type) {
+    el.toast.textContent = message;
+    el.toast.className = 'toast is-show' + (type ? ' is-' + type : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      el.toast.className = 'toast';
+    }, type === 'error' ? 3200 : 2200);
+  }
+
+  function showLoading(text) {
+    el.loadingText.textContent = text || '加载中';
+    el.loading.hidden = false;
+  }
+
+  function hideLoading() {
+    el.loading.hidden = true;
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function busy(button, text) {
+    if (!button) return function () {};
+    var original = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = '<span class="btn__spinner"></span><span>' + escapeHtml(text || '处理中') + '</span>';
+    return function () {
+      button.disabled = false;
+      button.innerHTML = original;
+    };
+  }
+
+  function shortEmail(email) {
+    if (!email) return '未绑定';
+    return email.length >= 15 ? email.slice(0, 12) + '…' : email;
+  }
+
+  // 简易对话框
+  function showDialog(options) {
+    closeDialog();
+    var mask = document.createElement('div');
+    mask.className = 'dialog-mask';
+    mask.innerHTML =
+      '<div class="dialog" role="dialog" aria-modal="true">' +
+        '<div class="dialog__title">' + escapeHtml(options.title || '提示') + '</div>' +
+        '<div class="dialog__body">' + (options.html || '') + '</div>' +
+        '<div class="dialog__actions">' +
+          '<button type="button" class="dialog__btn" data-dialog-cancel>' + escapeHtml(options.cancelText || '关闭') + '</button>' +
+          (options.onConfirm ? '<button type="button" class="dialog__btn dialog__btn--primary" data-dialog-ok>' + escapeHtml(options.confirmText || '确定') + '</button>' : '') +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(mask);
+
+    mask.addEventListener('click', function (event) {
+      if (event.target === mask || event.target.hasAttribute('data-dialog-cancel')) {
+        closeDialog();
+        return;
+      }
+      if (event.target.hasAttribute('data-dialog-ok')) {
+        closeDialog();
+        if (options.onConfirm) options.onConfirm();
+      }
+    });
+    return mask;
+  }
+
+  function closeDialog() {
+    var old = document.querySelector('.dialog-mask');
+    if (old) old.parentNode.removeChild(old);
+  }
+
+  /* ============================ 表单校验 ============================ */
+
+  function fieldNode(form, name) {
+    return form.querySelector('[data-field="' + name + '"]');
+  }
+
+  function setFieldError(form, name, message) {
+    var box = form.querySelector('[data-error="' + name + '"]');
+    var field = box ? box.closest('.field') : null;
+    if (box) box.textContent = message || '';
+    if (field) field.classList.toggle('is-invalid', !!message);
+  }
+
+  function clearErrors(form) {
+    Array.prototype.forEach.call(form.querySelectorAll('[data-error]'), function (box) {
+      box.textContent = '';
+      var field = box.closest('.field');
+      if (field) field.classList.remove('is-invalid');
+    });
+  }
+
+  /**
+   * rules: [{ name, required, message, test(value, form) -> string|'' }]
+   */
+  function validate(form, rules) {
+    var firstMessage = '';
+    rules.forEach(function (rule) {
+      var input = fieldNode(form, rule.name);
+      var value = input ? input.value.trim() : '';
+      var message = '';
+
+      if (rule.required && !value) {
+        message = rule.message || '该项为必填';
+      } else if (rule.test) {
+        message = rule.test(value, form) || '';
+      }
+
+      setFieldError(form, rule.name, message);
+      if (message && !firstMessage) firstMessage = message;
+    });
+    return { ok: !firstMessage, message: firstMessage };
+  }
+
+  var ACCOUNT_RE = /^[a-zA-Z0-9]+$/;
+  var EMAIL_RE = /^[\w.+-]+@[\w-]+\.[\w.-]+$/;
+
+  /* ============================ 视图：登录 ============================ */
+
+  function renderLogin() {
+    // 登录页不显示顶栏标题（保持清爽），登录说明入口在表单底部
+    setHeader({ bare: true, docTitle: '用户登录' });
+
+    return '' +
+      '<section class="auth-head auth-head--center">' +
+        '<h1 class="auth-title">用户登录</h1>' +
+        '<p class="auth-sub">登录后可同步积分、每日签到与兑换记录</p>' +
+      '</section>' +
+      '<form class="form" data-form="login" novalidate>' +
+        '<label class="field">' +
+          '<span class="field__label">账号</span>' +
+          '<input class="input" type="text" data-field="user" maxlength="16" placeholder="请输入落枫帐号" autocomplete="username" ' +
+            'value="' + escapeHtml(state.lastAccount) + '" />' +
+          '<span class="field__error" data-error="user"></span>' +
+        '</label>' +
+        '<label class="field">' +
+          '<span class="field__label">密码</span>' +
+          '<span class="input-wrap">' +
+            '<input class="input input--with-eye" type="password" data-field="pass" maxlength="16" placeholder="请输入密码" autocomplete="current-password" />' +
+            '<button class="eye" type="button" data-toggle-pass>显示</button>' +
+          '</span>' +
+          '<span class="field__error" data-error="pass"></span>' +
+        '</label>' +
+        '<label class="agree" id="agree-row">' +
+          '<input type="checkbox" data-field="agree"' + (state.agreed ? ' checked' : '') + ' />' +
+          '<span>阅读并同意<a data-link="policy/0">《用户协议》</a>及<a data-link="policy/1">《隐私条款》</a></span>' +
+        '</label>' +
+        '<button class="btn btn--primary" type="submit">登录</button>' +
+        '<div class="form-links">' +
+          '<a data-link="register">注册账号</a>' +
+          (CFG.features.resetPassword ? '<a data-link="reset">忘记密码</a>' : '') +
+          '<a data-link="policy/2">登录遇到问题？</a>' +
+        '</div>' +
+      '</form>';
+  }
+
+  function onLoginSubmit(form) {
+    clearErrors(form);
+    var agree = form.querySelector('[data-field="agree"]');
+    var result = validate(form, [
+      { name: 'user', required: true, message: '帐号是必填项', test: function (v) {
+          return ACCOUNT_RE.test(v) ? '' : '仅支持字母和数字';
+        } },
+      { name: 'pass', required: true, message: '密码是必填项' }
+    ]);
+
+    var agreeRow = document.getElementById('agree-row');
+    if (agreeRow) agreeRow.classList.toggle('is-invalid', !agree.checked);
+
+    if (!result.ok) { toast(result.message, 'error'); return; }
+    if (!agree.checked) { toast('请先阅读并同意《用户协议》及《隐私条款》', 'error'); return; }
+
+    var account = fieldNode(form, 'user').value.trim();
+    var password = fieldNode(form, 'pass').value;
+    var button = form.querySelector('button[type="submit"]');
+    var restore = busy(button, '登录中');
+
+    Api.normalLogin(account, password).then(function (data) {
+      restore();
+
+      state.token = data.token || '';
+      state.user = data.user || { user: account };
+      state.lastAccount = account;
+      Store.set(K.token, state.token);
+      Store.set(K.user, state.user);
+      Store.set(K.agree, true);
+
+      if (!state.token) {
+        console.warn('[login] 登录成功，但返回数据中没有取到 token：', window.__lastAuthResponse);
+      }
+
+      toast('登录成功', 'ok');
+      navigate('mine');
+    }).catch(function (error) {
+      restore();
+      toast(error.message || '登录失败', 'error');
+    });
+  }
+
+  /* ============================ 视图：注册 ============================ */
+
+  function renderRegister() {
+    setHeader({ title: '用户注册', back: 'login' });
+
+    return '' +
+      '<p class="lead">帐号仅支持字母和数字，注册后即可登录并参与签到</p>' +
+      '<form class="form" data-form="register" novalidate>' +
+        fieldText('user', '账号', '请输入帐号（字母或数字，最多 16 位）', { maxlength: 16, autocomplete: 'username' }) +
+        fieldPassword('pass', '密码', '请输入密码（最多 16 位）', { maxlength: 16 }) +
+        fieldPassword('repass', '重复密码', '请再次输入密码', { maxlength: 16 }) +
+        fieldText('name', '用户昵称', '请输入昵称，最多 16 个字', { maxlength: 16 }) +
+        '<button class="btn btn--primary" type="submit">注册</button>' +
+        '<div class="form-links"><a data-link="login">已有帐号，去登录</a></div>' +
+      '</form>';
+  }
+
+  function onRegisterSubmit(form) {
+    clearErrors(form);
+    var result = validate(form, [
+      { name: 'user', required: true, message: '帐号是必填项', test: function (v) {
+          return ACCOUNT_RE.test(v) ? '' : '仅支持字母和数字';
+        } },
+      { name: 'pass', required: true, message: '密码是必填项' },
+      { name: 'repass', required: true, message: '请再次输入密码', test: function (v, f) {
+          return v === fieldNode(f, 'pass').value ? '' : '两次密码不一致';
+        } },
+      { name: 'name', required: true, message: '昵称是必填项' }
+    ]);
+
+    if (!result.ok) { toast(result.message, 'error'); return; }
+
+    var account = fieldNode(form, 'user').value.trim();
+    var password = fieldNode(form, 'pass').value;
+    var nickname = fieldNode(form, 'name').value.trim();
+    var button = form.querySelector('button[type="submit"]');
+    var restore = busy(button, '注册中');
+
+    Api.register(account, password, nickname).then(function () {
+      restore();
+      state.lastAccount = account;
+      toast('注册成功，请登录', 'ok');
+      navigate('login');
+    }).catch(function (error) {
+      restore();
+      toast(error.message || '注册失败', 'error');
+    });
+  }
+
+  /* ============================ 视图：个人中心 ============================ */
+
+  var ICON = {
+    checkin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M8 3.5v4M16 3.5v4M3.5 10.5h17"/><path d="m9.2 15.4 2 2 3.6-3.6"/></svg>',
+    ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="7" width="18.8" height="10" rx="2.4"/><path d="M9 7v10" stroke-dasharray="2 2.2"/><path d="M12.2 10.6h6.2M12.2 13.4h4.2" stroke-width="1.5"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.2" y="10.2" width="15.6" height="9.8" rx="2.6"/><path d="M8 10.2V7.6a4 4 0 0 1 8 0v2.6"/><path d="M12 14v2.2"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.4" width="17.6" height="13.2" rx="2.6"/><path d="m4.4 7.6 7.6 5 7.6-5"/></svg>'
+  };
+
+  function currentAccount() {
+    var user = state.user || {};
+    return user.username || user.user || '';
+  }
+
+  function tile(action, icon, label, disabled) {
+    return '' +
+      '<button type="button" class="tile" data-action="' + action + '"' + (disabled ? ' disabled' : '') + '>' +
+        '<span class="tile__icon">' + icon + '</span>' +
+        '<span class="tile__label">' + escapeHtml(label) + '</span>' +
+      '</button>';
+  }
+
+  function renderMine() {
+    setHeader({ title: '个人中心', back: null });
+
+    var user = state.user || {};
+    var account = currentAccount();
+    var nickname = user.nickname || account || '默认昵称';
+    var avatar = Store.get(K.avatar, '') || user.avatarUrl || DEFAULT_AVATAR;
+    var points = (user.bonusgrade === undefined || user.bonusgrade === null || user.bonusgrade === '') ? '0' : user.bonusgrade;
+    var level = (user.vipgrade === undefined || user.vipgrade === null || user.vipgrade === '') ? '—' : 'VIP' + user.vipgrade;
+    var emailText = user.email ? shortEmail(user.email) : '未绑定';
+
+    var tiles = [];
+    if (CFG.features.dailyCheckin && !user.wxid) tiles.push(tile('checkin', ICON.checkin, '每日签到', !state.token));
+    if (CFG.features.cdk) tiles.push(tile('cdk', ICON.ticket, '兑换 CDK', false));
+    if (CFG.features.modifyPassword) tiles.push(tile('pass', ICON.lock, '修改密码', false));
+    if (CFG.features.bindEmail) tiles.push(tile('email', ICON.mail, user.email ? '更换邮箱' : '绑定邮箱', false));
+
+    var aboutRows = [
+      row('policy/0', '用户协议', '', ''),
+      row('policy/1', '隐私政策', '', ''),
+      row('policy/2', '登录说明', '', '')
+    ].join('');
+
+    return '' +
+      '<section class="hero">' +
+        '<div class="hero__main">' +
+          '<img class="hero__avatar" src="' + escapeHtml(avatar) + '" alt="头像" onerror="this.src=\'' + DEFAULT_AVATAR + '\'" />' +
+          '<div class="hero__info">' +
+            '<div class="hero__name">' + escapeHtml(nickname) + '</div>' +
+            '<div class="hero__meta">' +
+              (account ? escapeHtml('@' + account) : '') +
+              (user.id ? '<span class="hero__dot">·</span>ID ' + escapeHtml(user.id) : '') +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="hero__refresh" data-action="refresh">刷新</button>' +
+        '</div>' +
+        '<div class="hero__stats">' +
+          '<div class="hero__stat"><b>' + escapeHtml(String(points)) + '</b><span>积分</span></div>' +
+          '<div class="hero__stat"><b>' + escapeHtml(String(level)) + '</b><span>等级</span></div>' +
+          '<div class="hero__stat"><b title="' + escapeHtml(user.email || '') + '">' + escapeHtml(emailText) + '</b><span>邮箱</span></div>' +
+        '</div>' +
+      '</section>' +
+      (state.token ? '' : '<div class="form-tip">当前会话未取到登录凭证，签到等操作暂不可用；请退出登录后重试。</div>') +
+      (tiles.length ? '<div class="tiles">' + tiles.join('') + '</div>' : '') +
+      '<div class="group__title">关于</div>' +
+      '<div class="group">' + aboutRows + '</div>' +
+      '<button type="button" class="btn btn--quiet" data-action="logout">退出登录</button>' +
+      '<p class="mine__foot">网页版 v1.0</p>';
+  }
+
+  function onRefresh() {
+    if (!state.token) { toast('登录凭证缺失，请退出后重新登录', 'error'); return; }
+    showLoading('刷新中');
+    Api.tokenLogin(state.token).then(function (info) {
+      hideLoading();
+      var merged = Object.assign({}, info || {}, { token: state.token });
+      state.user = merged;
+      Store.set(K.user, merged);
+      toast('已更新最新资料', 'ok');
+      render();
+    }).catch(function (error) {
+      hideLoading();
+      toast(error.message || '刷新失败', 'error');
+    });
+  }
+  function row(action, label, hint, tag, disabled, danger) {
+    return '' +
+      '<button type="button" class="row' + (danger ? ' row--danger' : '') + '" ' +
+        'data-action="' + action + '"' + (disabled ? ' disabled' : '') + '>' +
+        '<span class="row__label">' + escapeHtml(label) + '</span>' +
+        (hint ? '<span class="row__hint">' + escapeHtml(hint) + '</span>' : '') +
+        (tag ? '<span class="row__tag' + (tag === '可用' ? ' row__tag--brand' : '') + '">' + escapeHtml(tag) + '</span>' : '') +
+        (danger ? '' : '<span class="row__chevron"></span>') +
+      '</button>';
+  }
+
+  function onCheckin() {
+    if (!state.token) { toast('登录凭证缺失，请退出后重新登录', 'error'); return; }
+    showLoading('签到中');
+    Api.dailyCheckin(state.token).then(function (ret) {
+      hideLoading();
+      var user = Object.assign({}, state.user || {});
+      if (ret.bonusgrade !== undefined && ret.bonusgrade !== null) user.bonusgrade = ret.bonusgrade;
+      state.user = user;
+      Store.set(K.user, user);
+      toast('签到成功，获得积分 +' + (ret.addBonusgrade != null ? ret.addBonusgrade : 0), 'ok');
+      render();
+    }).catch(function (error) {
+      hideLoading();
+      toast(error.message || '签到失败', 'error');
+    });
+  }
+
+  function onLogout() {
+    state.user = null;
+    state.token = '';
+    Store.remove(K.token);
+    Store.remove(K.user);
+    Store.remove(K.avatar);
+    toast('已退出登录');
+    navigate('login', true);
+  }
+
+  /* ============================ 视图：兑换 CDK ============================ */
+
+  function renderCdk() {
+    setHeader({ title: '兑换 CDK', back: 'mine' });
+
+    if (!CFG.features.cdk) {
+      return '' +
+        '<p class="lead">兑换通道维护中，开放后可在本页输入兑换码领取奖励</p>' +
+        '<div class="form-tip">当前版本兑换接口尚未开放，如需启用：在 assets/js/config.js 中把 features.cdk 设为 true，并确认后端 exCDK 接口可用。</div>' +
+        '<div class="form" style="margin-top:20px"><button class="btn btn--ghost" type="button" data-link="mine">返回个人中心</button></div>';
+    }
+
+    return '' +
+      '<p class="lead">输入兑换码，奖励将直接发放到当前帐号</p>' +
+      '<form class="form" data-form="cdk" novalidate>' +
+        fieldText('cdk', 'CD Key', '请输入兑换码', { maxlength: 32 }) +
+        '<button class="btn btn--primary" type="submit">兑换</button>' +
+      '</form>';
+  }
+
+  function onCdkSubmit(form) {
+    clearErrors(form);
+    var result = validate(form, [{ name: 'cdk', required: true, message: '请输入兑换码' }]);
+    if (!result.ok) { toast(result.message, 'error'); return; }
+
+    var button = form.querySelector('button[type="submit"]');
+    var restore = busy(button, '兑换中');
+
+    Api.legacy('exCDK', {
+      user: currentAccount(),
+      cdk: fieldNode(form, 'cdk').value.trim(),
+      token: state.token
+    }).then(function (data) {
+      restore();
+      toast('兑换成功', 'ok');
+      navigate('mine');
+    }).catch(function (error) {
+      restore();
+      toast(error.message || '兑换失败', 'error');
+    });
+  }
+
+  /* ============================ 视图：修改密码 ============================ */
+
+  function renderModifyPassword() {
+    setHeader({ title: '修改密码', back: 'mine' });
+    return '' +
+      '<p class="lead">修改成功后需使用新密码重新登录</p>' +
+
+      '<form class="form" data-form="pass" novalidate>' +
+        fieldPassword('oldp', '原密码', '请输入原密码', { maxlength: 32 }) +
+        fieldPassword('newp', '新密码', '请输入新密码', { maxlength: 32 }) +
+        fieldPassword('reNewP', '新密码重复', '请再次输入新密码', { maxlength: 32 }) +
+        '<button class="btn btn--primary" type="submit">确认修改</button>' +
+      '</form>';
+  }
+
+  function onModifySubmit(form) {
+    clearErrors(form);
+    var result = validate(form, [
+      { name: 'oldp', required: true, message: '请输入旧密码' },
+      { name: 'newp', required: true, message: '请输入新密码' },
+      { name: 'reNewP', required: true, message: '请再次输入新密码', test: function (v, f) {
+          return v === fieldNode(f, 'newp').value ? '' : '两次密码不一致';
+        } }
+    ]);
+    if (!result.ok) { toast(result.message, 'error'); return; }
+
+    var oldp = fieldNode(form, 'oldp').value;
+    var newp = fieldNode(form, 'newp').value;
+    if (oldp === newp) { toast('新旧密码相同', 'error'); return; }
+
+    var button = form.querySelector('button[type="submit"]');
+    var restore = busy(button, '提交中');
+
+    Api.legacy('modifyPass', {
+      user: currentAccount(),
+      oldp: oldp,
+      newp: newp,
+      token: state.token
+    }).then(function () {
+      restore();
+      toast('修改成功', 'ok');
+      setTimeout(onLogout, 600);
+    }).catch(function (error) {
+      restore();
+      toast(error.message || '修改失败', 'error');
+    });
+  }
+
+  /* ============================ 视图：找回密码 ============================ */
+
+  function renderResetPassword() {
+    setHeader({ title: '找回密码', back: 'login' });
+    return '' +
+      '<p class="lead">通过帐号绑定的邮箱接收验证码，重置为随机新密码</p>' +
+      '<form class="form" data-form="reset" novalidate>' +
+        fieldText('user', '帐号', '请输入帐号', { maxlength: 32 }) +
+        fieldText('email', '已绑定邮箱', '请输入已绑定邮箱', { maxlength: 32, type: 'email' }) +
+        '<label class="field">' +
+          '<span class="field__label">验证码</span>' +
+          '<span class="input-wrap">' +
+            '<input class="input input--with-btn" type="text" data-field="code" maxlength="6" placeholder="请输入 6 位验证码" />' +
+            '<button class="eye eye--wide" type="button" data-action="send-reset-code">发送验证码</button>' +
+          '</span>' +
+          '<span class="field__error" data-error="code"></span>' +
+        '</label>' +
+        '<button class="btn btn--primary" type="submit">确认找回</button>' +
+        '<div class="form-links"><a data-link="login">返回登录</a></div>' +
+      '</form>';
+  }
+
+  function onSendResetCode(form) {
+    var result = validate(form, [
+      { name: 'user', required: true, message: '请输入帐号' },
+      { name: 'email', required: true, message: '请输入邮箱地址', test: function (v) {
+          return EMAIL_RE.test(v) ? '' : '请输入正确邮箱';
+        } }
+    ]);
+    if (!result.ok) { toast(result.message, 'error'); return; }
+
+    showLoading('发送中');
+    Api.legacy('sendRetpEmail', {
+      user: fieldNode(form, 'user').value.trim(),
+      email: fieldNode(form, 'email').value.trim()
+    }).then(function () {
+      hideLoading();
+      toast('验证码已发送，请查收邮件', 'ok');
+    }).catch(function (error) {
+      hideLoading();
+      toast(error.message || '发送失败', 'error');
+    });
+  }
+
+  function onResetSubmit(form) {
+    clearErrors(form);
+    var result = validate(form, [
+      { name: 'user', required: true, message: '请输入帐号' },
+      { name: 'email', required: true, message: '请输入邮箱地址', test: function (v) {
+          return EMAIL_RE.test(v) ? '' : '请输入正确邮箱';
+        } },
+      { name: 'code', required: true, message: '请输入验证码' }
+    ]);
+    if (!result.ok) { toast(result.message, 'error'); return; }
+
+    var button = form.querySelector('button[type="submit"]');
+    var restore = busy(button, '提交中');
+
+    Api.legacy('retriPass', {
+      user: fieldNode(form, 'user').value.trim(),
+      email: fieldNode(form, 'email').value.trim(),
+      code: fieldNode(form, 'code').value.trim()
+    }).then(function (data) {
+      restore();
+      var newPassword = data.ret || '';
+      showDialog({
+        title: '重置成功',
+        html: '<p style="margin:0 0 10px">密码已重置，新密码为：</p>' +
+              '<p style="margin:0;font-weight:600;font-size:16px;color:#1b1f24;word-break:break-all">' +
+              escapeHtml(newPassword) + '</p>' +
+              '<p style="margin:12px 0 0;color:#8b929c;font-size:12.5px">请登录后及时修改密码</p>',
+        confirmText: '复制密码',
+        cancelText: '关闭',
+        onConfirm: function () {
+          copyText(newPassword);
+        }
+      });
+    }).catch(function (error) {
+      restore();
+      toast(error.message || '找回失败', 'error');
+    });
+  }
+
+  /* ============================ 视图：绑定邮箱 ============================ */
+
+  function renderBindEmail() {
+    setHeader({ title: '绑定邮箱', back: 'mine' });
+    return '' +
+      '<p class="lead">绑定后可用于找回密码与接收通知</p>' +
+      '<form class="form" data-form="email" novalidate>' +
+        fieldText('email', '邮箱', '请输入邮箱地址', { maxlength: 32, type: 'email' }) +
+        '<label class="field">' +
+          '<span class="field__label">验证码</span>' +
+          '<span class="input-wrap">' +
+            '<input class="input input--with-btn" type="text" data-field="code" maxlength="6" placeholder="请输入 6 位验证码" />' +
+            '<button class="eye eye--wide" type="button" data-action="send-bind-code">发送验证码</button>' +
+          '</span>' +
+          '<span class="field__error" data-error="code"></span>' +
+        '</label>' +
+        '<button class="btn btn--primary" type="submit">绑定</button>' +
+      '</form>';
+  }
+
+  function onSendBindCode(form) {
+    var result = validate(form, [
+      { name: 'email', required: true, message: '请输入邮箱地址', test: function (v) {
+          return EMAIL_RE.test(v) ? '' : '请输入正确邮箱';
+        } }
+    ]);
+    if (!result.ok) { toast(result.message, 'error'); return; }
+
+    showLoading('发送中');
+    Api.legacy('sendEmail', {
+      user: currentAccount(),
+      name: (state.user && (state.user.nickname || state.user.name)) || '',
+      email: fieldNode(form, 'email').value.trim(),
+      token: state.token
+    }).then(function () {
+      hideLoading();
+      toast('验证码已发送，请查收邮件', 'ok');
+    }).catch(function (error) {
+      hideLoading();
+      toast(error.message || '发送失败', 'error');
+    });
+  }
+
+  function onBindEmailSubmit(form) {
+    clearErrors(form);
+    var result = validate(form, [
+      { name: 'email', required: true, message: '请输入邮箱地址', test: function (v) {
+          return EMAIL_RE.test(v) ? '' : '请输入正确邮箱';
+        } },
+      { name: 'code', required: true, message: '请输入验证码' }
+    ]);
+    if (!result.ok) { toast(result.message, 'error'); return; }
+
+    var email = fieldNode(form, 'email').value.trim();
+    var button = form.querySelector('button[type="submit"]');
+    var restore = busy(button, '绑定中');
+
+    Api.legacy('bindEmail', {
+      user: currentAccount(),
+      code: fieldNode(form, 'code').value.trim(),
+      token: state.token
+    }).then(function () {
+      restore();
+      var user = Object.assign({}, state.user || {});
+      user.email = email;
+      state.user = user;
+      Store.set(K.user, user);
+      toast('绑定成功', 'ok');
+      navigate('mine');
+    }).catch(function (error) {
+      restore();
+      toast(error.message || '绑定失败', 'error');
+    });
+  }
+
+  /* ============================ 视图：协议 ============================ */
+
+  var POLICY_TITLES = { '0': '用户协议', '1': '隐私政策', '2': '登录说明' };
+
+  function renderPolicy(param) {
+    var type = POLICY_TITLES[param] ? param : '0';
+    setHeader({ title: POLICY_TITLES[type], back: state.user ? 'mine' : 'login' });
+
+    var lines = ((window.POLICY_TEXT && window.POLICY_TEXT[type]) || []).slice();
+    var isDate = function (line) { return /^(发布日期|生效日期)/.test(line); };
+    var dates = lines.filter(isDate);
+    var body = lines.filter(function (line) { return !isDate(line); });
+
+    var html = ['<article class="policy">'];
+    body.forEach(function (line) {
+      if (line.indexOf('#0#') === 0) {
+        html.push('<h1 class="policy__title">' + escapeHtml(line.slice(3)) + '</h1>');
+        if (dates.length) {
+          html.push('<p class="policy__meta">' + escapeHtml(dates.join('　·　')) + '</p>');
+        }
+      } else if (line.indexOf('#1#') === 0) {
+        html.push('<h2 class="policy__h">' + escapeHtml(line.slice(3)) + '</h2>');
+      } else {
+        html.push('<p class="policy__p">' + escapeHtml(line) + '</p>');
+      }
+    });
+
+    html.push('<p class="policy__meta" style="margin-top:22px">如有疑问可邮件联系：luobinfenglin@163.com</p>');
+    html.push('</article>');
+    return html.join('');
+  }
+
+  function copyText(text) {
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast('新密码已复制', 'ok');
+      }).catch(function () {
+        legacyCopy(text);
+      });
+    } else {
+      legacyCopy(text);
+    }
+  }
+
+  function legacyCopy(text) {
+    var input = document.createElement('textarea');
+    input.value = text;
+    input.style.position = 'fixed';
+    input.style.opacity = '0';
+    document.body.appendChild(input);
+    input.select();
+    try {
+      document.execCommand('copy');
+      toast('新密码已复制', 'ok');
+    } catch (e) {
+      toast('复制失败，请手动选择', 'error');
+    }
+    document.body.removeChild(input);
+  }
+
+  /* ============================ 表单控件模板 ============================ */
+
+  function fieldText(name, label, placeholder, opts) {
+    opts = opts || {};
+    return '' +
+      '<label class="field">' +
+        '<span class="field__label">' + escapeHtml(label) + '</span>' +
+        '<input class="input" type="' + (opts.type || 'text') + '" data-field="' + name + '" ' +
+          (opts.maxlength ? 'maxlength="' + opts.maxlength + '" ' : '') +
+          (opts.autocomplete ? 'autocomplete="' + opts.autocomplete + '" ' : '') +
+          'placeholder="' + escapeHtml(placeholder) + '" />' +
+        '<span class="field__error" data-error="' + name + '"></span>' +
+      '</label>';
+  }
+
+  function fieldPassword(name, label, placeholder, opts) {
+    opts = opts || {};
+    return '' +
+      '<label class="field">' +
+        '<span class="field__label">' + escapeHtml(label) + '</span>' +
+        '<span class="input-wrap">' +
+          '<input class="input input--with-eye" type="password" data-field="' + name + '" ' +
+            (opts.maxlength ? 'maxlength="' + opts.maxlength + '" ' : '') +
+            'placeholder="' + escapeHtml(placeholder) + '" />' +
+          '<button class="eye" type="button" data-toggle-pass>显示</button>' +
+        '</span>' +
+        '<span class="field__error" data-error="' + name + '"></span>' +
+      '</label>';
+  }
+
+  /* ============================ 路由 ============================ */
+
+  var ROUTES = {
+    login: { render: renderLogin, requiresAuth: false },
+    register: { render: renderRegister, requiresAuth: false },
+    mine: { render: renderMine, requiresAuth: true },
+    cdk: { render: renderCdk, requiresAuth: true },
+    pass: { render: renderModifyPassword, requiresAuth: true },
+    reset: { render: renderResetPassword, requiresAuth: false },
+    email: { render: renderBindEmail, requiresAuth: true },
+    policy: { render: renderPolicy, requiresAuth: false }
+  };
+
+  function setHeader(options) {
+    options = options || {};
+
+    // bare：隐藏整条顶栏（登录页）
+    if (options.bare) {
+      el.topbar.hidden = true;
+      el.shell.classList.add('shell--bare');
+      el.title.textContent = '';
+      el.back.hidden = true;
+      el.back.dataset.back = '';
+      el.action.hidden = true;
+      el.action.dataset.link = '';
+    } else {
+      el.topbar.hidden = false;
+      el.shell.classList.remove('shell--bare');
+      el.title.textContent = options.title || '';
+
+      if (options.back) {
+        el.back.hidden = false;
+        el.back.dataset.back = options.back;
+      } else {
+        el.back.hidden = true;
+        el.back.dataset.back = '';
+      }
+
+      if (options.action) {
+        el.action.hidden = false;
+        el.action.textContent = options.action.text;
+        el.action.dataset.link = options.action.link;
+      } else {
+        el.action.hidden = true;
+        el.action.dataset.link = '';
+      }
+    }
+
+    var pageTitle = options.docTitle || options.title;
+    document.title = pageTitle ? pageTitle + ' · 落饼枫林' : '落饼枫林';
+  }
+
+  function parseHash() {
+    var raw = (location.hash || '').replace(/^#\/?/, '');
+    var parts = raw.split('/');
+    return { name: parts[0] || '', param: parts[1] || '' };
+  }
+
+  function navigate(path, replace) {
+    var hash = '#/' + path.replace(/^#?\/?/, '');
+    if (location.hash === hash) { render(); return; }
+    if (replace) {
+      try {
+        history.replaceState(null, '', hash);
+        render();
+        return;
+      } catch (e) {
+        // file:// 下部分浏览器禁止 replaceState，退回普通跳转
+      }
+    }
+    location.hash = hash;
+  }
+
+  function render() {
+    var route = parseHash();
+    var name = ROUTES[route.name] ? route.name : (state.user ? 'mine' : 'login');
+    var def = ROUTES[name];
+
+    // 登录态守卫（以用户信息为准，token 仅用作接口凭证）
+    if (def.requiresAuth && !state.user) {
+      navigate('login', true);
+      return;
+    }
+    if (name === 'login' && state.user) {
+      navigate('mine', true);
+      return;
+    }
+
+    el.view.innerHTML = def.render(route.param);
+    window.scrollTo(0, 0);
+  }
+
+  /* ============================ 事件绑定 ============================ */
+
+  document.addEventListener('click', function (event) {
+    var linkNode = event.target.closest('[data-link]');
+    if (linkNode && linkNode.dataset.link) {
+      event.preventDefault();
+      navigate(linkNode.dataset.link);
+      return;
+    }
+
+    var toggle = event.target.closest('[data-toggle-pass]');
+    if (toggle) {
+      var wrap = toggle.closest('.input-wrap');
+      var input = wrap ? wrap.querySelector('input') : null;
+      if (input) {
+        var toText = input.type === 'password';
+        input.type = toText ? 'text' : 'password';
+        toggle.textContent = toText ? '隐藏' : '显示';
+      }
+      return;
+    }
+
+    var actionNode = event.target.closest('[data-action]');
+    if (actionNode) {
+      if (actionNode.disabled) return;
+      var action = actionNode.dataset.action;
+      var form = actionNode.closest('form');
+
+      if (action === 'checkin') { onCheckin(); return; }
+      if (action === 'refresh') { onRefresh(); return; }
+      if (action === 'logout') { onLogout(); return; }
+      if (action === 'send-reset-code' && form) { onSendResetCode(form); return; }
+      if (action === 'send-bind-code' && form) { onSendBindCode(form); return; }
+      if (action === 'cdk' && !CFG.features.cdk) {
+        toast('兑换功能暂未开放', 'error');
+        return;
+      }
+      if (action.indexOf('policy/') === 0) { navigate(action); return; }
+      if (ROUTES[action]) { navigate(action); return; }
+    }
+  });
+
+  document.getElementById('btn-back').addEventListener('click', function () {
+    var target = this.dataset.back;
+    navigate(target || (state.user ? 'mine' : 'login'));
+  });
+
+  document.addEventListener('submit', function (event) {
+    var form = event.target.closest('form[data-form]');
+    if (!form) return;
+    event.preventDefault();
+
+    switch (form.dataset.form) {
+      case 'login': onLoginSubmit(form); break;
+      case 'register': onRegisterSubmit(form); break;
+      case 'cdk': onCdkSubmit(form); break;
+      case 'pass': onModifySubmit(form); break;
+      case 'reset': onResetSubmit(form); break;
+      case 'email': onBindEmailSubmit(form); break;
+    }
+  });
+
+  // 输入时清除该字段错误
+  document.addEventListener('input', function (event) {
+    var input = event.target.closest('[data-field]');
+    if (!input) return;
+    var form = input.closest('form');
+    if (!form) return;
+    var name = input.dataset.field;
+    var box = form.querySelector('[data-error="' + name + '"]');
+    if (box && box.textContent) setFieldError(form, name, '');
+    var agreeRow = document.getElementById('agree-row');
+    if (agreeRow && name === 'agree') agreeRow.classList.remove('is-invalid');
+  });
+
+  window.addEventListener('hashchange', render);
+
+  /* ============================ 启动 ============================ */
+
+  if (state.token && !state.user) {
+    state.token = '';
+    Store.remove(K.token);
+  }
+
+  if (!location.hash) {
+    try {
+      history.replaceState(null, '', '#/' + (state.user ? 'mine' : 'login'));
+    } catch (e) {
+      location.hash = '#/' + (state.user ? 'mine' : 'login');
+    }
+  }
+
+  render();
+})();
+
