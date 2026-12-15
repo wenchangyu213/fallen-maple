@@ -100,20 +100,19 @@ features: {
 - 表单校验由 weui 的 `mp-form` 规则改为原生实现，提示文案保持一致；提示与加载状态改为网页版 toast / 浮层。
 ## 部署与跨域（重要）
 
-后端 Lambda 不返回 CORS 响应头，浏览器从静态站点直连会被拦下，页面会弹「网络请求失败」——这不是网络问题，是跨域。所以前端一律走同源代理，`config.js` 按环境自动切换前缀：
+线上由 Netlify 托管（`luobinfenglin.top`）。后端 Lambda 的 CORS 只在**实际响应**里回 `access-control-allow-origin`，对 `OPTIONS` 预检不应答（返回 200 但无 CORS 头），因此前端做了两件事：
+
+1. **请求体用 `text/plain;charset=UTF-8` 发 JSON**。这属于「简单请求」，浏览器不发预检，直接请求，响应带的 `Access-Control-Allow-Origin` 就能通过；后端只看 body，不看 Content-Type，照常解析。
+2. **仓库根目录 `_redirects` 做同源反代**：`/user/api/*` → Lambda。同源之后连 CORS 都不需要，`POST /user/api/` 实测 200。
+
+`config.js` 的前缀策略与兜底：
 
 | 打开方式 | 请求前缀 | 说明 |
 | --- | --- | --- |
-| `node server.js`（5173） | `/api/` | 内置反向代理，无需额外配置 |
-| 线上静态托管 | 页面同目录 `api/` | 需要仓库根目录的 `_worker.js`（Cloudflare Pages）转发 |
+| `node server.js`（5173） | `/api/` | 内置反向代理 |
+| Netlify / 其它静态托管 | 页面同目录 `api/` | 命中 `_redirects`；返回 404 或 405 时自动改走直连后端，成功后记住前缀 |
 
-三种放法，任选其一：
-
-1. **给后端加 CORS（最省事，推荐）**：AWS 控制台 → Lambda → 配置 → 函数 URL → 编辑 → 勾选 CORS，Allow origin 填站点域名（如 `https://wenchangyu213.github.io`），Allow headers `content-type`，Allow methods `POST`。生效后把 `config.js` 的 `apiBase` 改为 `HOST` 即可直连。
-2. **Cloudflare Pages + `_worker.js`**：仓库根目录已带该文件，`/<任意路径>/user/api/<接口名>` 会被转发到后端并补 CORS 头，其它请求照常走静态资源。
-3. **只在本地预览**：`node server.js`，5173 端口自带代理。
-
-GitHub Pages 是纯静态托管，**无法**做同源代理，所以上面的 1 或 2 至少要用一个。
+> 以前用 `application/json` 会被预检卡死，现象是「网络请求失败 / net::ERR_FAILED」；微信小程序用 `wx.request`，不受同源策略约束，所以同一套后端在小程序里一直正常。这就是「小程序能登、网页登不上」的原因。
 ## 适配
 
 顶栏标题绝对定位居中，左右按钮宽度不影响居中位置。手机（320 / 360 / 430 px）满屏展示；≥600 px 起改为 460 px 卡片 + 圆角阴影，**卡片高度随内容自适应**（内容少时垂直居中，内容超屏时贴顶并整页滚动），不再拉满整屏。提示 toast 固定在视口顶部居中，与卡片高度无关。768 / 1366 / 1669 / 1440 px 下均无横向溢出。
