@@ -105,6 +105,26 @@ a {
   border-bottom: 1px solid var(--line);
 }
 
+/* 顶栏品牌标识：只在没有返回按钮的顶层页（首页 / 游戏 / 我的）出现 */
+.topbar__brand {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  display: none;
+}
+
+.topbar__brand img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+#btn-back[hidden] + .topbar__brand { display: block; }
+
 /* 标题绝对居中，不受左右按钮宽度影响 */
 .topbar__title {
   position: absolute;
@@ -955,17 +975,16 @@ a {
 }
 
 .topnav__logo {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 11px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  font-weight: 700;
-  color: #fff;
-  background: linear-gradient(135deg, #fc3154, #ff7a8a);
-  box-shadow: 0 6px 14px rgba(252, 49, 84, .26);
+  display: block;
+  object-fit: contain;
+  padding: 4px;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 12px rgba(24, 30, 40, .07);
 }
 
 .topnav__text { display: flex; flex-direction: column; line-height: 1.2; }

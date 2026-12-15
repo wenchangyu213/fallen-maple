@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#fc3154" />
   <meta name="description" content="落饼枫林 · 游戏作品与账号中心：首页、游戏作品、我的（登录、签到、兑换 CDK）" />
   <title>落饼枫林</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23fc3154'/%3E%3Ctext x='32' y='42' font-size='28' font-family='sans-serif' font-weight='700' fill='%23fff' text-anchor='middle'%3E%E8%90%BD%3C/text%3E%3C/svg%3E" />
+  <!-- 站点图标：idx 放在 <base> 之后，深层路由（/user/policy/0）也不会取错路径 -->
+
   <!-- 干净链接支持：把相对资源基准固定到站点目录，/user/policy/0 这类深层路由也能取到 assets -->
   <script>
     (function () {
@@ -18,6 +19,9 @@
       document.write('<base href="' + p + '">');
     })();
   </script>
+  <link rel="icon" href="assets/img/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/png" href="assets/img/favicon-192.png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon-180.png" />
   <link rel="stylesheet" href="assets/css/app.css" />
 </head>
 <body>
@@ -25,7 +29,7 @@
     <!-- 桌面端导航（≥900px 显示；移动端用顶栏 + 底部标签栏） -->
     <nav class="topnav" id="topnav">
       <a class="topnav__brand" data-link="home">
-        <span class="topnav__logo">落</span>
+        <img class="topnav__logo" src="assets/img/logo-mark.png" alt="落饼枫林" />
         <span class="topnav__text">
           <b>落饼枫林</b>
           <i>Fallen Maple Studio</i>
@@ -43,6 +47,7 @@
       <button class="topbar__back" id="btn-back" type="button" aria-label="返回" hidden>
         <span class="chevron chevron--left"></span>
       </button>
+      <span class="topbar__brand" aria-hidden="true"><img src="assets/img/logo-mark.png" alt="" /></span>
       <div class="topbar__title" id="topbar-title"></div>
       <button class="topbar__action" id="topbar-action" type="button" hidden></button>
     </header>

@@ -28,6 +28,9 @@ user/
    ├─ img/default_head.jpg 默认头像（来自小程序）
    ├─ img/banner.jpg      首页 Banner 兜底图（来自小程序）
    ├─ img/game-stock.jpg  股市风云录图标（来自小程序）
+   ├─ img/logo-mark.png   工作室标志（导航与移动端顶栏用，去底透明）
+   ├─ img/favicon.ico     站点图标（16/24/32/48/64 多尺寸）
+   ├─ img/favicon-192.png / favicon-32.png / apple-touch-icon-180.png
    └─ js/
       ├─ config.js         后端地址、RSA 公钥、接口映射、功能开关
       ├─ api.js            本地存储、RSA 加密、请求封装、业务接口
