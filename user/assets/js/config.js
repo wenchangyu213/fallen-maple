@@ -8,11 +8,24 @@
   'use strict';
 
   var HOST = 'https://fd2w7fqcbxn5tjonr2eyg5rdk40tylhh.lambda-url.ap-northeast-1.on.aws/';
-  var viaProxy = /^https?:$/.test(location.protocol) && location.port === '5173';
+
+  /**
+   * 接口前缀。后端不带 CORS 响应头，浏览器直连会被拦截，所以一律走同源代理：
+   *  - 本地 `node server.js`（5173 端口）→ /api/
+   *  - 线上静态托管 → 与页面同目录的 api/（由仓库根目录 _worker.js 转发到后端）
+   *  - file:// 直接打开 → 退回直连后端，仅用于排查
+   */
+  var apiBase = (function () {
+    if (/^https?:$/.test(location.protocol)) {
+      if (location.port === '5173') return '/api/';
+      try { return new URL('api/', location.href).href; } catch (e) { return HOST; }
+    }
+    return HOST;
+  })();
 
   window.APP_CONFIG = {
     // 实际请求用的前缀
-    host: viaProxy ? '/api/' : HOST,
+    host: apiBase,
     // 真实后端地址（代理模式下用于提示）
     originHost: HOST,
     // 代理端口，与 server.js 保持一致

@@ -50,11 +50,14 @@
     return CFG.host.replace(/\/?$/, '/') + path.replace(/^\//, '');
   }
 
-  function post(path, payload) {
+  var PROXY_MISS = 'PROXY_MISS';
+
+  // 真正发请求：入参是完整地址
+  function send(fullUrl, payload) {
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = controller ? setTimeout(function () { controller.abort(); }, TIMEOUT) : null;
 
-    return fetch(url(path), {
+    return fetch(fullUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload || {}),
@@ -63,21 +66,50 @@
       credentials: 'omit'
     }).then(function (res) {
       if (timer) clearTimeout(timer);
-      if (!res.ok) throw new Error('服务异常（HTTP ' + res.status + '），请稍后重试');
+      if (!res.ok) {
+        if (res.status === 404) throw new Error(PROXY_MISS);
+        throw new Error('服务异常（HTTP ' + res.status + '），请稍后重试');
+      }
       return res.text().then(function (text) {
         try {
           return JSON.parse(text);
         } catch (e) {
+          if (/^\s*</.test(text)) throw new Error(PROXY_MISS);
           throw new Error('返回数据格式异常，请稍后重试');
         }
       });
     }, function (err) {
       if (timer) clearTimeout(timer);
       if (err && err.name === 'AbortError') throw new Error('请求超时，请检查网络后重试');
-      throw new Error('网络请求失败：请检查网络，或确认接口已允许跨域访问');
+      throw new Error('网络请求失败：后端未开启跨域（CORS），浏览器直连会被拦截，请走同源代理（node server.js 或 _worker.js）');
     });
   }
 
+  // 直连地址（同源代理不可用时的兜底）
+  function directUrl(path) {
+    var base = CFG.originHost.replace(/\/?$/, '/');
+    if (path === CFG.host) return base;
+    if (/^https?:\/\//.test(path)) return path;
+    return base + String(path).replace(/^\/+/, '');
+  }
+
+  /**
+   * 统一入口：默认走同源代理（CFG.host）
+   * 若代理不存在（静态托管没部署 _worker.js，返回 404 或网页），自动退回直连后端再试一次；
+   * 直连仍失败时会提示「后端未开启 CORS」，便于定位。
+   */
+  function post(path, payload) {
+    return send(url(path), payload).catch(function (error) {
+      var proxied = CFG.host !== CFG.originHost;
+      if (error && error.message === PROXY_MISS && proxied) {
+        return send(directUrl(path), payload);
+      }
+      if (error && error.message === PROXY_MISS) {
+        throw new Error('接口未连通：当前站点没有同源代理，请部署 _worker.js，或改用 node server.js 本地预览');
+      }
+      throw error;
+    });
+  }
   /* ---------------- 业务接口 ---------------- */
 
   // 登录返回里的 token 字段名不完全固定，逐层兜底取一次

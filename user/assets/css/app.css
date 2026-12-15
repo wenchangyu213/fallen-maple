@@ -70,10 +70,20 @@ a {
 }
 
 @media (min-width: 600px) {
-  body { padding: 28px 0; }
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 40px 16px;
+    box-sizing: border-box;
+  }
+
+  /* 桌面端卡片高度随内容，不再拉满整屏：
+     内容少时垂直居中，内容超屏时自动贴顶、整页滚动 */
   .shell {
-    min-height: calc(100vh - 56px);
-    border-radius: 26px;
+    margin: auto;
+    min-height: 0;
+    border-radius: 24px;
     box-shadow: 0 24px 60px rgba(24, 30, 40, .12);
     overflow: hidden;
   }
@@ -714,7 +724,7 @@ a {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 72px;
+  top: 20px;
   z-index: 60;
   max-width: 78vw;
   padding: 11px 18px;
@@ -725,7 +735,7 @@ a {
   line-height: 1.5;
   text-align: center;
   opacity: 0;
-  transform: translate(-50%, 10px);
+  transform: translate(-50%, -10px);
   pointer-events: none;
   transition: opacity .22s ease, transform .22s ease;
   white-space: pre-line;
