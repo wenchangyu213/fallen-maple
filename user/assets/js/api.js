@@ -211,6 +211,11 @@
     return legacy('retriPass', { user: user, email: email, code: code });
   }
 
+  // 首页内容配置（公开接口，无登录态）
+  function homeConfig() {
+    return legacy('homeConfig', {});
+  }
+
   // 用 Token 拉取最新用户资料
   function tokenLogin(token) {
     return legacy('getLogin', { token: token });
@@ -235,6 +240,7 @@
     bindEmail: bindEmail,
     sendResetCode: sendResetCode,
     resetPass: resetPass,
+    homeConfig: homeConfig,
     tokenLogin: tokenLogin,
     userInfo: userInfo
   };

@@ -1,6 +1,6 @@
-# 落饼枫林 · 个人中心（网页版）
+# 落饼枫林 · 网页版
 
-由微信小程序 `落饼枫林/miniprogram/pages/user` 模块迁移而来的网页版，纯静态 HTML + CSS + 原生 JS，无需构建、无第三方运行时依赖（RSA 加密复用小程序内的 `jsencrypt`）。
+由微信小程序 `落饼枫林/miniprogram` 迁移而来的网页版，纯静态 HTML + CSS + 原生 JS，无需构建、无第三方运行时依赖（RSA 加密复用小程序内的 `jsencrypt`）。包含小程序 tabBar 的三个页面（首页 / 游戏 / 我的）以及账号相关的全部子页面。
 
 ## 运行
 
@@ -26,10 +26,13 @@ user/
 └─ assets/
    ├─ css/app.css          全部样式
    ├─ img/default_head.jpg 默认头像（来自小程序）
+   ├─ img/banner.jpg      首页 Banner 兜底图（来自小程序）
+   ├─ img/game-stock.jpg  股市风云录图标（来自小程序）
    └─ js/
       ├─ config.js         后端地址、RSA 公钥、接口映射、功能开关
       ├─ api.js            本地存储、RSA 加密、请求封装、业务接口
       ├─ policy.js         用户协议 / 隐私政策 / 登录说明文本
+      ├─ content.js        首页 Banner / 精选内容 / 游戏列表的本地兜底数据
       ├─ app.js            路由、视图渲染、表单校验、交互
       └─ jsencrypt.min.js  RSA 加密库（复制自 miniprogram/utils）
 ```
@@ -38,6 +41,8 @@ user/
 
 | 小程序页面 | 网页路由 | 说明 |
 | --- | --- | --- |
+| `pages/index` | `/user/home` | 首页：活动 Banner 轮播（数据取自 `/homeConfig`，失败回退本地 `content.js`）+ 精选内容卡片列表 + 空态 |
+| `pages/games` | `/user/games` | 游戏作品列表（图标、名称、标签、简介、热度 / 关注 / 更新），点击跳转 TapTap 新窗口打开 |
 | `pages/user`（未登录） | `/user/login` | 账号密码登录、协议勾选，注册 / 忘记密码 / 登录说明入口 |
 | `pages/user`（已登录） | `/user/mine` | 用户中心：信息卡（头像、昵称、账号、ID、刷新）+ 积分 / 等级 / 邮箱三格 + 功能宫格 + 关于 + 退出登录 |
 | `pages/user-register` | `/user/register` | 账号 / 密码 / 重复密码 / 昵称 |
@@ -47,6 +52,12 @@ user/
 | `pages/user-retPass` | `/user/reset` | 邮箱验证码找回密码（需先绑定邮箱，新密码可一键复制） |
 | `pages/user-policy` | `/user/policy/:type` | 用户协议（0）、隐私政策（1）、登录说明（2） |
 | `pages/user-bindwx` | — | 微信登录 / 绑定微信属平台专有能力，网页版不迁移 |
+
+## 响应式
+
+- **手机（<600px）**：整屏卡片 + 顶部标题栏 + 底部 tabBar（首页 / 游戏 / 我的，仅这三页显示），表单与协议页走居中卡片。
+- **平板（600–899px）**：顶栏做成圆角浮层，内容收窄到 680px，tabBar 保留。
+- **桌面（≥900px）**：隐藏 tabBar，换成站点式顶部导航（品牌 + 首页 / 游戏 / 我的 + 右上角登录态）。首页 Banner 16:6、精选内容三列栅格、游戏卡片列表；个人中心身份卡横跨整行、下方内容收窄居中。
 
 路由用 History API（地址里没有 `#`）：`/user/login`、`/user/mine`、`/user/policy/0` 都是可直接分享、可直接刷新的真实路径。旧的 `#/xxx` 链接打开后会自动换成 `/user/xxx`。深层路由靠 `index.html` 里注入的 `<base>` 保证 `assets/` 相对路径不跑偏；Netlify 侧由 `_redirects` 把这些路径回落到 `index.html`，本地 `node server.js` 也对无扩展名路径做同样回落。
 

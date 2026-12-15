@@ -56,7 +56,8 @@
       bindEmail: 'bindEmail',
       modifyPass: 'modifyPass',
       sendRetpEmail: 'sendRetpEmail',
-      retriPass: 'retriPass'
+      retriPass: 'retriPass',
+      homeConfig: 'homeConfig'
     },
 
     /**

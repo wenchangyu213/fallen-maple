@@ -21,6 +21,9 @@
 
   var el = {
     shell: document.querySelector('.shell'),
+    topnav: document.getElementById('topnav'),
+    navUser: document.getElementById('topnav-user'),
+    tabbar: document.getElementById('tabbar'),
     topbar: document.getElementById('topbar'),
     view: document.getElementById('view'),
     title: document.getElementById('topbar-title'),
@@ -165,6 +168,7 @@
     setHeader({ bare: true, docTitle: '用户登录' });
 
     return '' +
+      '<div class="auth-top"><a data-link="home">← 返回首页</a></div>' +
       '<section class="auth-head auth-head--center">' +
         '<h1 class="auth-title">用户登录</h1>' +
         '<p class="auth-sub">登录后可同步积分、每日签到与兑换记录</p>' +
@@ -334,7 +338,7 @@
       row('policy/2', '登录说明', '', '')
     ].join('');
 
-    return '' +
+    var heroHtml = '' +
       '<section class="hero">' +
         '<div class="hero__main">' +
           '<img class="hero__avatar" src="' + escapeHtml(avatar) + '" alt="头像" onerror="this.src=\'' + DEFAULT_AVATAR + '\'" />' +
@@ -353,12 +357,19 @@
           '<div class="hero__stat"><b title="' + escapeHtml(user.email || '') + '">' + escapeHtml(emailText) + '</b><span>邮箱</span></div>' +
         '</div>' +
       '</section>' +
-      (state.token ? '' : '<div class="form-tip">当前会话未取到登录凭证，签到等操作暂不可用；请退出登录后重试。</div>') +
+      (state.token ? '' : '<div class="form-tip">当前会话未取到登录凭证，签到等操作暂不可用；请退出登录后重试。</div>');
+
+    var restHtml = '' +
       (tiles.length ? '<div class="tiles">' + tiles.join('') + '</div>' : '') +
       '<div class="group__title">关于</div>' +
       '<div class="group">' + aboutRows + '</div>' +
       '<button type="button" class="btn btn--quiet" data-action="logout">退出登录</button>' +
       '<p class="mine__foot">网页版 v1.0</p>';
+
+    return '<div class="mine-grid">' +
+      '<div class="mine-side">' + heroHtml + '</div>' +
+      '<div class="mine-main">' + restHtml + '</div>' +
+    '</div>';
   }
 
   function onRefresh() {
@@ -753,17 +764,192 @@
       '</label>';
   }
 
+
+  /* ============================ 视图：首页 / 游戏 ============================ */
+
+  var carousel = { timer: null };
+
+  function stopCarousel() {
+    if (carousel.timer) { clearInterval(carousel.timer); carousel.timer = null; }
+  }
+
+  function startCarousel() {
+    stopCarousel();
+    var box = document.querySelector('.banner');
+    if (!box) return;
+    var slides = box.querySelectorAll('.banner__slide');
+    if (slides.length < 2) return;
+    var dots = box.querySelectorAll('.banner__dots i');
+    var index = 0;
+    carousel.timer = setInterval(function () {
+      index = (index + 1) % slides.length;
+      for (var i = 0; i < slides.length; i++) {
+        slides[i].classList.toggle('is-active', i === index);
+        if (dots[i]) dots[i].classList.toggle('is-active', i === index);
+      }
+    }, 5000);
+  }
+
+  function contentOf() {
+    var base = window.CONTENT || {};
+    return {
+      banners: base.banners || [],
+      posts: base.posts || [],
+      games: base.games || []
+    };
+  }
+
+  function bannerView(banners) {
+    if (!banners.length) return '';
+    var slides = banners.map(function (item, i) {
+      var attr = item.link ? ' data-href="' + escapeHtml(item.link) + '"' : '';
+      return '<figure class="banner__slide' + (i === 0 ? ' is-active' : '') + '"' + attr + '>' +
+        '<img src="' + escapeHtml(item.imageUrl || '') + '" alt="' + escapeHtml(item.title || '活动') + '" />' +
+        (item.title ? '<figcaption>' + escapeHtml(item.title) + '</figcaption>' : '') +
+      '</figure>';
+    }).join('');
+    var dots = banners.length > 1
+      ? '<div class="banner__dots">' + banners.map(function (_, i) {
+          return '<i class="' + (i === 0 ? 'is-active' : '') + '" data-dot="' + i + '"></i>';
+        }).join('') + '</div>'
+      : '';
+    return '<div class="banner">' + slides + dots + '</div>';
+  }
+
+  function postsView(posts) {
+    if (!posts.length) {
+      return '<div class="empty">' +
+        '<span class="empty__icon">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.6h9.6L19 9v10.4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M14.2 4.8V9h4.4"/><path d="M8.4 13h7.2M8.4 16.4h4.8"/></svg>' +
+        '</span>' +
+        '<b>暂无精选内容，敬请期待</b>' +
+        '<p>新攻略、公告与活动会在这里出现，先去看看我们的游戏吧。</p>' +
+        '<a class="btn btn--ghost" data-link="games">浏览游戏作品</a>' +
+      '</div>';
+    }
+    return '<div class="posts">' + posts.map(function (item) {
+      var attr = item.link ? ' data-href="' + escapeHtml(item.link) + '"' : '';
+      return '<article class="post"' + attr + '>' +
+        '<span class="post__cover">' +
+          (item.coverUrl
+            ? '<img src="' + escapeHtml(item.coverUrl) + '" alt="" />'
+            : '<span class="post__ph">' + escapeHtml((item.title || '文')[0]) + '</span>') +
+        '</span>' +
+        '<span class="post__main">' +
+          '<b>' + escapeHtml(item.title || '') + '</b>' +
+          '<em>' + escapeHtml(item.summary || '') + '</em>' +
+        '</span>' +
+      '</article>';
+    }).join('') + '</div>';
+  }
+
+  var homeSynced = false;
+
+  /** 拉一次远程配置（/homeConfig），拿到后覆盖本地默认并重绘 */
+  function syncHomeConfig() {
+    if (homeSynced || !Api.homeConfig) return;
+    homeSynced = true;
+    Api.homeConfig().then(function (data) {
+      if (!data) return;
+      var base = window.CONTENT || {};
+      var banners = (data.banners && data.banners.length) ? data.banners : (base.banners || []);
+      var posts = data.posts || [];
+      if (!banners.length && !posts.length) return;
+      window.CONTENT = Object.assign({}, base, { banners: banners, posts: posts });
+      if (parsePath().name === 'home') render();
+    }).catch(function () { /* 静默：保留本地兜底 */ });
+  }
+
+  function renderHome() {
+    setHeader({ title: '首页', docTitle: '首页' });
+    syncHomeConfig();
+    var data = contentOf();
+    return '' +
+      bannerView(data.banners) +
+      '<div class="section">' +
+        '<div class="section__head">' +
+          '<h2>精选内容</h2>' +
+          '<span class="section__hint">攻略 · 公告 · 活动</span>' +
+        '</div>' +
+        postsView(data.posts) +
+      '</div>';
+  }
+
+  function renderGames() {
+    setHeader({ title: '游戏作品', docTitle: '游戏作品' });
+    var games = contentOf().games;
+    var list = games.length
+      ? '<div class="games' + (games.length === 1 ? ' is-single' : '') + '">' + games.map(function (game) {
+          var tags = (game.tags || []).map(function (tag) {
+            return '<span class="tag">' + escapeHtml(tag) + '</span>';
+          }).join('');
+          return '<article class="game">' +
+            '<img class="game__icon" src="' + escapeHtml(game.iconUrl || '') + '" alt="' + escapeHtml(game.name || '') + '" />' +
+            '<div class="game__main">' +
+              '<div class="game__head">' +
+                '<h3>' + escapeHtml(game.name || '') + '</h3>' + tags +
+              '</div>' +
+              '<p class="game__short">' + escapeHtml(game.short || '') + '</p>' +
+              '<div class="game__meta">' +
+                '<span>热度 ' + escapeHtml(game.heat || '—') + '</span>' +
+                '<span>关注 ' + escapeHtml(game.follow || '—') + '</span>' +
+                '<span>更新 ' + escapeHtml(game.updated || '—') + '</span>' +
+              '</div>' +
+            '</div>' +
+            (game.taptapUrl
+              ? '<a class="game__go" href="' + escapeHtml(game.taptapUrl) + '" target="_blank" rel="noopener">去 TapTap</a>'
+              : '') +
+          '</article>';
+        }).join('') + '</div>'
+      : '<div class="empty"><b>游戏还在路上</b><p>新作品完成后会在这里第一时间上架。</p></div>';
+
+    return '' +
+      '<div class="section">' +
+        '<div class="section__head">' +
+          '<h2>游戏作品</h2>' +
+          '<span class="section__hint">落饼枫林出品</span>' +
+        '</div>' +
+        list +
+      '</div>';
+  }
+
+  /** 顶栏导航 / 底栏激活态 + 右侧登录态 */
+  function syncNav(name) {
+    var links = document.querySelectorAll('[data-nav]');
+    for (var i = 0; i < links.length; i++) {
+      var on = links[i].getAttribute('data-nav') === name;
+      links[i].classList.toggle('is-active', on);
+    }
+
+    el.tabbar.hidden = !(name === 'home' || name === 'games' || name === 'mine');
+
+    if (el.navUser) {
+      if (state.user) {
+        var avatar = Store.get(K.avatar, '') || state.user.avatarUrl || DEFAULT_AVATAR;
+        el.navUser.innerHTML =
+          '<a class="nav-user" data-link="mine">' +
+            '<img src="' + escapeHtml(avatar) + '" alt="" onerror="this.src=\'' + DEFAULT_AVATAR + '\'" />' +
+            '<span>' + escapeHtml(state.user.nickname || currentAccount() || '我的') + '</span>' +
+          '</a>';
+      } else {
+        el.navUser.innerHTML = '<a class="nav-user nav-user--guest" data-link="login">登录 / 注册</a>';
+      }
+    }
+  }
+
   /* ============================ 路由 ============================ */
 
   var ROUTES = {
+    home: { render: renderHome, requiresAuth: false, shell: 'wide' },
+    games: { render: renderGames, requiresAuth: false, shell: 'wide' },
     login: { render: renderLogin, requiresAuth: false },
     register: { render: renderRegister, requiresAuth: false },
-    mine: { render: renderMine, requiresAuth: true },
+    mine: { render: renderMine, requiresAuth: true, shell: 'wide' },
     cdk: { render: renderCdk, requiresAuth: true },
     pass: { render: renderModifyPassword, requiresAuth: true },
     reset: { render: renderResetPassword, requiresAuth: false },
     email: { render: renderBindEmail, requiresAuth: true },
-    policy: { render: renderPolicy, requiresAuth: false }
+    policy: { render: renderPolicy, requiresAuth: false, shell: 'read' }
   };
 
   function setHeader(options) {
@@ -811,7 +997,7 @@
   var BASE = (function () {
     var p = location.pathname.replace(/index\.html$/, '');
     if (/\/$/.test(p)) return p;
-    var m = p.match(/^(.*\/)(login|register|mine|cdk|pass|reset|email|policy)(\/[^\/]*)?$/);
+    var m = p.match(/^(.*\/)(login|register|mine|cdk|pass|reset|email|policy|home|games)(\/[^\/]*)?$/);
     return m ? m[1] : p.replace(/[^\/]*$/, '');
   })();
 
@@ -850,7 +1036,7 @@
 
   function render() {
     var route = parsePath();
-    var name = ROUTES[route.name] ? route.name : (state.user ? 'mine' : 'login');
+    var name = ROUTES[route.name] ? route.name : 'home';
     var def = ROUTES[name];
 
     // 登录态守卫（以用户信息为准，token 仅用作接口凭证）
@@ -863,13 +1049,23 @@
       return;
     }
 
+    el.shell.className = 'shell shell--' + (def.shell || 'card');
     el.view.innerHTML = def.render(route.param);
+    syncNav(name);
     window.scrollTo(0, 0);
+    if (name === 'home') startCarousel(); else stopCarousel();
   }
 
   /* ============================ 事件绑定 ============================ */
 
   document.addEventListener('click', function (event) {
+    var ext = event.target.closest('[data-href]');
+    if (ext) {
+      event.preventDefault();
+      window.open(ext.getAttribute('data-href'), '_blank', 'noopener');
+      return;
+    }
+
     var linkNode = event.target.closest('[data-link]');
     if (linkNode && linkNode.dataset.link) {
       event.preventDefault();
@@ -963,7 +1159,7 @@
   // 根路径（/user/ 或 /）落到默认页，地址栏也变成 /user/login 或 /user/mine
   if (!parsePath().name) {
     try {
-      history.replaceState(null, '', hrefFor(state.user ? 'mine' : 'login'));
+      history.replaceState(null, '', hrefFor('home'));
     } catch (e) {
       // 忽略：无 History 权限时保持根路径也能渲染
     }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#fc3154" />
-  <meta name="description" content="落饼枫林 · 个人中心网页版：登录、注册、签到、兑换 CDK、协议查看" />
+  <meta name="description" content="落饼枫林 · 游戏作品与账号中心：首页、游戏作品、我的（登录、签到、兑换 CDK）" />
   <title>落饼枫林</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23fc3154'/%3E%3Ctext x='32' y='42' font-size='28' font-family='sans-serif' font-weight='700' fill='%23fff' text-anchor='middle'%3E%E8%90%BD%3C/text%3E%3C/svg%3E" />
   <!-- 干净链接支持：把相对资源基准固定到站点目录，/user/policy/0 这类深层路由也能取到 assets -->
@@ -12,7 +12,7 @@
     (function () {
       var p = location.pathname.replace(/index\.html$/, '');
       if (!/\/$/.test(p)) {
-        var m = p.match(/^(.*\/)(login|register|mine|cdk|pass|reset|email|policy)(\/[^\/]*)?$/);
+        var m = p.match(/^(.*\/)(login|register|mine|cdk|pass|reset|email|policy|home|games)(\/[^\/]*)?$/);
         p = m ? m[1] : p.replace(/[^\/]*$/, '');
       }
       document.write('<base href="' + p + '">');
@@ -21,7 +21,24 @@
   <link rel="stylesheet" href="assets/css/app.css" />
 </head>
 <body>
-  <div class="shell">
+  <div class="shell" id="shell">
+    <!-- 桌面端导航（≥900px 显示；移动端用顶栏 + 底部标签栏） -->
+    <nav class="topnav" id="topnav">
+      <a class="topnav__brand" data-link="home">
+        <span class="topnav__logo">落</span>
+        <span class="topnav__text">
+          <b>落饼枫林</b>
+          <i>Fallen Maple Studio</i>
+        </span>
+      </a>
+      <div class="topnav__links">
+        <a data-link="home" data-nav="home">首页</a>
+        <a data-link="games" data-nav="games">游戏</a>
+        <a data-link="mine" data-nav="mine">我的</a>
+      </div>
+      <div class="topnav__user" id="topnav-user"></div>
+    </nav>
+
     <header class="topbar" id="topbar">
       <button class="topbar__back" id="btn-back" type="button" aria-label="返回" hidden>
         <span class="chevron chevron--left"></span>
@@ -35,6 +52,22 @@
     <footer class="site-footer">
       <span>Copyright ©2018-2025 落饼枫林</span>
     </footer>
+
+    <!-- 移动端底部标签栏（首页 / 游戏 / 我的） -->
+    <nav class="tabbar" id="tabbar" hidden>
+      <a data-link="home" data-nav="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.6 12 4l8 6.6"/><path d="M6.2 9.4V20h11.6V9.4"/></svg>
+        <span>首页</span>
+      </a>
+      <a data-link="games" data-nav="games">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="7.4" width="18.4" height="9.6" rx="4.4"/><path d="M8 10.6v3.4M6.3 12.3h3.4"/><circle cx="15.4" cy="11.4" r=".9"/><circle cx="17.6" cy="13.6" r=".9"/></svg>
+        <span>游戏</span>
+      </a>
+      <a data-link="mine" data-nav="mine">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.8 20c.7-3.7 3.6-5.6 7.2-5.6s6.5 1.9 7.2 5.6"/></svg>
+        <span>我的</span>
+      </a>
+    </nav>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -48,6 +81,7 @@
 
   <script src="assets/js/jsencrypt.min.js"></script>
   <script src="assets/js/config.js"></script>
+  <script src="assets/js/content.js"></script>
   <script src="assets/js/policy.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/app.js"></script>
