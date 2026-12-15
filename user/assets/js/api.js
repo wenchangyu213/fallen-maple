@@ -59,7 +59,7 @@
 
     return fetch(fullUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      // 用 text/plain 发 JSON：这是「简单请求」，浏览器不会先发 OPTIONS 预检。\n      // 后端 Lambda 的 CORS 只在实际响应里回 Access-Control-Allow-Origin，预检它不应答，\n      // 所以一旦用 application/json 就会被预检卡死（小程序 wx.request 无同源策略，故不受影响）。\n      headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify(payload || {}),
       signal: controller ? controller.signal : undefined,
       mode: 'cors',
