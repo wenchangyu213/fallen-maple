@@ -67,7 +67,8 @@
     }).then(function (res) {
       if (timer) clearTimeout(timer);
       if (!res.ok) {
-        if (res.status === 404) throw new Error(PROXY_MISS);
+        // 404：代理不存在；405：静态托管不接受 POST（GitHub Pages 就是这种）——都视为「没有同源代理」
+        if (res.status === 404 || res.status === 405) throw new Error(PROXY_MISS);
         throw new Error('服务异常（HTTP ' + res.status + '），请稍后重试');
       }
       return res.text().then(function (text) {
