@@ -458,6 +458,7 @@
     games: {},     // gameId -> game 视图（today / tasks / mult / cooling）
     wallet: null,  // 账户视图（balance / pending / rate / tiers 等）
     tiers: [],
+    tierNeed: {},  // 后端每档所需金币：tier -> coin
     phone: '',
     active: true,
     error: ''
@@ -490,19 +491,35 @@
     return num(coin.wallet && coin.wallet.rate);
   }
 
-  /** 兑换档位表：优先用 content.js 的 walletTiers，其次按后端 tiers + rate 推算 */
+  /**
+   * 兑换档位表：[{ tier, coin, label }]
+   *  - 面额与文案以 content.js 的 walletTiers 为准（后端只返回纯面额数组，没有文案）
+   *  - 金币数优先用后端 adHome.tierNeed（后端是唯一扣币方，避免两边不一致）
+   *  - 后端没返回时用本地 coin，再不行按 tier × rate 推算
+   */
   function tierTable() {
-    var local = contentOf().walletTiers;
-    if (local && local.length) {
+    var local = contentOf().walletTiers || [];
+    var serverNeed = coin.tierNeed || {};
+    if (local.length) {
       return local.map(function (item) {
-        return { tier: num(item.tier), coin: num(item.coin) };
+        var tier = num(item.tier);
+        var serverCoin = num(serverNeed[tier]);
+        return {
+          tier: tier,
+          coin: serverCoin || num(item.coin),
+          label: item.label || (tier + '元话费券')
+        };
       }).filter(function (item) { return item.tier > 0; });
     }
     return (coin.tiers || []).map(function (item) {
       var isObj = item && typeof item === 'object';
       var tier = isObj ? num(item.tier || item.value || item.id) : num(item);
-      var coinNeed = isObj ? num(item.coin || item.need) : 0;
-      return { tier: tier, coin: coinNeed || Math.round(tier * rateOf()) };
+      var coinNeed = isObj ? num(item.coin || item.need) : num(serverNeed[tier]);
+      return {
+        tier: tier,
+        coin: coinNeed || Math.round(tier * rateOf()),
+        label: tier + '元话费券'
+      };
     }).filter(function (item) { return item.tier > 0; });
   }
 
@@ -550,6 +567,14 @@
         if (data) {
           if (data.wallet) coin.wallet = data.wallet;
           if (data.tiers && data.tiers.length) coin.tiers = data.tiers;
+          if (Array.isArray(data.tierNeed) && data.tierNeed.length) {
+            var needMap = {};
+            data.tierNeed.forEach(function (item) {
+              var tier = num(item && item.tier);
+              if (tier > 0) needMap[tier] = num(item.coin);
+            });
+            coin.tierNeed = needMap;
+          }
           if (typeof data.phone === 'string') coin.phone = data.phone;
           coin.active = data.active !== false;
         }
@@ -717,7 +742,7 @@
           return '<button type="button" class="tier' + (tier === pickedTier ? ' is-active' : '') +
             (disabled ? ' is-disabled' : '') + '" data-action="pick-tier" data-tier="' + tier + '"' +
             (disabled ? ' disabled' : '') + '>' +
-            '<i class="tier__name">话费券</i>' +
+            '<i class="tier__name">' + escapeHtml(item.label || (tier + '元话费券')) + '</i>' +
             '<b>' + fmtNum(item.coin) + '</b>' +
             '<span>币</span>' +
             '<em>' + (lack ? '金币不足' : (overCap ? '本月已达上限' : '可兑换')) + '</em>' +
@@ -751,7 +776,7 @@
     var historyHtml = payouts.length
       ? '<ul class="payouts">' + payouts.map(function (item) {
           return '<li class="payout">' +
-            '<span class="payout__face">话费券</span>' +
+            '<span class="payout__face">' + (num(item.faceValue) ? num(item.faceValue) + '元话费券' : '话费券') + '</span>' +
             '<span class="payout__main">' +
               '<b>' + fmtNum(item.coinAmount) + ' 币 → ' + escapeHtml(item.phone || '') + '</b>' +
               '<em>' + escapeHtml(dateText(item.createdAt)) + '</em>' +
@@ -761,9 +786,22 @@
         }).join('') + '</ul>'
       : '<p class="exchange__empty">' + (wallet.error ? escapeHtml(wallet.error) : '还没有兑换记录') + '</p>';
 
+    var riskHtml = '' +
+      '<section class="risk">' +
+        '<h3 class="risk__title">兑换安全提示（请先阅读）</h3>' +
+        '<ul class="risk__list">' +
+          '<li>兑换话费券<b>全程免费</b>，不会收取任何费用。</li>' +
+          '<li>我们<b>不会</b>索要验证码、银行卡号、支付密码，也<b>不会</b>要求你转账、扫码付款或点击陌生链接。</li>' +
+          '<li>兑换失败或长时间未到账时，我们只会通过你填写的充值手机号、或官方邮箱 luobinfenglin@163.com 与你联系，仅核对订单信息。</li>' +
+          '<li>工作人员不会主动加你的微信 / QQ。<b>凡是索要验证码、要求转账的“客服”，都是诈骗</b>，请立即挂断、拉黑并举报。</li>' +
+        '</ul>' +
+        '<p class="risk__foot">落饼枫林工作室仅通过本页面、上述充值手机号与官方邮箱处理兑换事宜，不会通过其他渠道主动联系你索要信息。对任何冒充行为，以及你向第三方提供信息、转账造成的损失，本平台不承担责任。</p>' +
+      '</section>';
+
     return '' +
       '<div class="exchange-page">' +
         walletCardHtml(true) +
+        riskHtml +
         '<div class="exchange-block">' +
           '<h3 class="exchange-block__title">选择话费券</h3>' +
           '<div class="tiers">' + tiersHtml + '</div>' +
