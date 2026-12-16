@@ -331,7 +331,7 @@
 
     var tiles = [];
     if (CFG.features.dailyCheckin && !user.wxid) tiles.push(tile('checkin', ICON.checkin, '每日签到', !state.token));
-    if (CFG.features.exchange) tiles.push(tile('exchange', ICON.coin, '兑换奖励', !state.token));
+    if (CFG.features.exchange) tiles.push(tile('exchange', ICON.coin, '话费券', !state.token));
     if (CFG.features.cdk) tiles.push(tile('cdk', ICON.ticket, '兑换 CDK', false));
     if (CFG.features.modifyPassword) tiles.push(tile('pass', ICON.lock, '修改密码', false));
     if (CFG.features.bindEmail) tiles.push(tile('email', ICON.mail, user.email ? '更换邮箱' : '绑定邮箱', false));
@@ -447,8 +447,8 @@
   /**
    * 数据来源（后端 adcoin 服务）：
    *  - adHome：钱包 + 指定游戏今日进度与任务档位（看视频 / 点击广告的里程奖励）
-   *  - walletHistory：钱包汇总 + 兑换（话费充值）记录
-   *  - walletExchange：按面额档位扣金币建单
+   *  - walletHistory：钱包汇总 + 话费券兑换记录
+   *  - walletExchange：按档位扣金币建单（档位对应话费券，页面只展示金币）
    * 金币结算发生在游戏内看广告时，网页端只读进度、做兑换。
    */
 
@@ -466,7 +466,7 @@
   var wallet = { loading: false, loaded: false, payouts: [], error: '' };
 
   var tasksOpen = {};      // gameId -> 折叠面板是否展开
-  var pickedTier = 0;      // 兑换页选中的面额
+  var pickedTier = 0;      // 兑换页选中的话费券档位
 
   var PAYOUT_STATUS = {
     created: '已提交，充值处理中',
@@ -490,13 +490,7 @@
     return num(coin.wallet && coin.wallet.rate);
   }
 
-  /** 金币折算人民币（两位小数） */
-  function yuanOf(balance) {
-    var rate = rateOf();
-    return rate ? (num(balance) / rate).toFixed(2) : '0.00';
-  }
-
-  /** 档位面额对应的金币数 */
+  /** 档位对应的金币数（页面只展示金币，不折算金额） */
   function coinOfTier(tier) {
     return Math.round(num(tier) * rateOf());
   }
@@ -583,7 +577,6 @@
   function walletCardHtml(compact) {
     var data = coin.wallet || {};
     var balance = num(data.balance);
-    var rate = rateOf();
     var ready = !!coin.wallet;
     var pending = num(data.pending);
 
@@ -591,19 +584,15 @@
       '<section class="wallet' + (compact ? ' wallet--flush' : '') + '">' +
         '<div class="wallet__head">' +
           '<span class="wallet__title">金币余额</span>' +
-          (compact ? '' : '<a class="wallet__link" data-link="exchange">兑换奖励</a>') +
+          (compact ? '' : '<a class="wallet__link" data-link="exchange">兑换话费券</a>') +
         '</div>' +
         '<div class="wallet__amount">' +
           '<b>' + (ready ? fmtNum(balance) : '—') + '</b><span>币</span>' +
         '</div>' +
         (ready
-          ? '<div class="wallet__meta">' +
-              '<span>约 ¥' + yuanOf(balance) + '</span>' +
-              (pending > 0 ? '<span>待结算 ' + fmtNum(pending) + ' 币</span>' : '') +
-            '</div>' +
-            '<p class="wallet__hint">' +
-              (rate ? '每 ' + fmtNum(rate) + ' 币可兑 ¥1，看视频积累金币' : '看游戏内视频任务积累金币') +
-            '</p>'
+          ? (pending > 0
+              ? '<p class="wallet__hint">待结算 ' + fmtNum(pending) + ' 币，看视频结算后到账</p>'
+              : '<p class="wallet__hint">在游戏内看视频、点击广告可获得金币</p>')
           : '<p class="wallet__hint">' + (wallet.error ? escapeHtml(wallet.error) : '读取中…') + '</p>') +
       '</section>';
   }
@@ -677,10 +666,10 @@
       '</div>';
   }
 
-  /* ============================ 视图：兑换奖励 ============================ */
+  /* ============================ 视图：兑换话费券 ============================ */
 
   function renderExchange() {
-    setHeader({ title: '兑换奖励', back: 'mine' });
+    setHeader({ title: '兑换话费券', back: 'mine' });
     ensureCoin();
     ensureWallet();
 
@@ -690,35 +679,38 @@
     var monthYuan = num(data.monthYuan);
     var capYuan = num(data.monthCapYuan);
 
-    // 默认选中：第一个「金币够且不超月上限」的档位，没有就选第一档
-    var affordable = tiers.filter(function (t) {
-      return balance >= coinOfTier(t) && monthYuan + num(t) <= capYuan;
-    });
+    // 判断某个档位当前能否兑换
+    function lackOf(tier) { return balance < coinOfTier(tier); }
+    function overOf(tier) { return monthYuan + num(tier) > capYuan; }
+
+    // 默认选中：第一个可兑的档位，没有就选第一档
+    var affordable = tiers.filter(function (t) { return !lackOf(t) && !overOf(t); });
     if (!pickedTier || tiers.indexOf(pickedTier) < 0) {
       pickedTier = affordable.length ? affordable[0] : (tiers[0] || 0);
     }
-    // 当前选中的档位是否真的可兑（金币够 + 不超本月上限）
-    var pickedReady = tiers.indexOf(pickedTier) >= 0 &&
-      balance >= coinOfTier(pickedTier) &&
-      monthYuan + num(pickedTier) <= capYuan;
+    var pickedReady = tiers.indexOf(pickedTier) >= 0 && !lackOf(pickedTier) && !overOf(pickedTier);
 
     var tiersHtml = tiers.length
       ? tiers.map(function (tier) {
-          var need = coinOfTier(tier);
-          var lack = balance < need;
-          var overCap = monthYuan + num(tier) > capYuan;
+          var lack = lackOf(tier);
+          var overCap = overOf(tier);
           var disabled = lack || overCap;
           return '<button type="button" class="tier' + (tier === pickedTier ? ' is-active' : '') +
             (disabled ? ' is-disabled' : '') + '" data-action="pick-tier" data-tier="' + tier + '"' +
             (disabled ? ' disabled' : '') + '>' +
-            '<b>¥' + tier + '</b>' +
-            '<span>' + fmtNum(need) + ' 币</span>' +
-            '<em>' + (lack ? '金币不足' : (overCap ? '超本月上限' : '可兑换')) + '</em>' +
+            '<i class="tier__name">话费券</i>' +
+            '<b>' + fmtNum(coinOfTier(tier)) + '</b>' +
+            '<span>币</span>' +
+            '<em>' + (lack ? '金币不足' : (overCap ? '本月已达上限' : '可兑换')) + '</em>' +
           '</button>';
         }).join('')
-      : '<p class="exchange__empty">兑换档位读取中…</p>';
+      : '<p class="exchange__empty">话费券读取中…</p>';
 
     var phoneBound = coin.phone || '';
+    var unableText = lackOf(pickedTier)
+      ? '金币还不够，先去游戏里完成金币任务攒一攒吧。'
+      : '本月兑换已达上限，下个月再来换吧。';
+
     var formHtml = '' +
       '<form class="form exchange-form" data-form="exchange" novalidate>' +
         '<label class="field">' +
@@ -733,14 +725,14 @@
         '<button class="btn btn--primary" type="submit"' + (state.token && pickedReady ? '' : ' disabled') + '>立即兑换</button>' +
         (pickedReady
           ? ''
-          : '<p class="exchange__bound">' + (tiers.length ? '当前档位暂时无法兑换，先去游戏里完成任务积累金币吧。' : '正在读取兑换档位…') + '</p>') +
+          : '<p class="exchange__bound">' + (tiers.length ? unableText : '正在读取话费券…') + '</p>') +
       '</form>';
 
     var payouts = wallet.payouts || [];
     var historyHtml = payouts.length
       ? '<ul class="payouts">' + payouts.map(function (item) {
           return '<li class="payout">' +
-            '<span class="payout__face">¥' + num(item.faceValue) + '</span>' +
+            '<span class="payout__face">话费券</span>' +
             '<span class="payout__main">' +
               '<b>' + fmtNum(item.coinAmount) + ' 币 → ' + escapeHtml(item.phone || '') + '</b>' +
               '<em>' + escapeHtml(dateText(item.createdAt)) + '</em>' +
@@ -751,31 +743,18 @@
       : '<p class="exchange__empty">' + (wallet.error ? escapeHtml(wallet.error) : '还没有兑换记录') + '</p>';
 
     return '' +
-      '<div class="exchange-grid">' +
-        '<div class="exchange-side">' +
-          walletCardHtml(true) +
-          '<div class="exchange-block">' +
-            '<h3 class="exchange-block__title">兑换说明</h3>' +
-            '<ul class="exchange-notes">' +
-              '<li>金币由游戏内的视频任务产出，按档位兑换等值话费。</li>' +
-              '<li>兑换比例：<b>' + (rateOf() ? fmtNum(rateOf()) + ' 币 = ¥1' : '读取中…') + '</b>。</li>' +
-              '<li>每月上限 ¥' + (capYuan || '—') + '，本月已兑 ¥' + monthYuan + '。</li>' +
-              '<li>提交后由后台发放，通常 1–3 个工作日到账。</li>' +
-            '</ul>' +
-          '</div>' +
+      '<div class="exchange-page">' +
+        walletCardHtml(true) +
+        '<div class="exchange-block">' +
+          '<h3 class="exchange-block__title">选择话费券</h3>' +
+          '<div class="tiers">' + tiersHtml + '</div>' +
+          formHtml +
         '</div>' +
-        '<div class="exchange-main">' +
-          '<div class="exchange-block">' +
-            '<h3 class="exchange-block__title">选择面额<span class="exchange-block__hint">余额 ' + (coin.wallet ? fmtNum(balance) + ' 币' : '—') + '</span></h3>' +
-            '<div class="tiers">' + tiersHtml + '</div>' +
-            formHtml +
-          '</div>' +
-          '<div class="exchange-block">' +
-            '<h3 class="exchange-block__title">兑换记录' +
-              '<button type="button" class="exchange-block__refresh" data-action="refresh-exchange">刷新</button>' +
-            '</h3>' +
-            historyHtml +
-          '</div>' +
+        '<div class="exchange-block">' +
+          '<h3 class="exchange-block__title">兑换记录' +
+            '<button type="button" class="exchange-block__refresh" data-action="refresh-exchange">刷新</button>' +
+          '</h3>' +
+          historyHtml +
         '</div>' +
       '</div>';
   }
@@ -791,7 +770,7 @@
 
   function onExchangeSubmit(form) {
     if (!state.token) { toast('请先登录', 'error'); return; }
-    if (!pickedTier) { toast('请选择兑换面额', 'error'); return; }
+    if (!pickedTier) { toast('请先选择话费券', 'error'); return; }
 
     var need = coinOfTier(pickedTier);
     if (num((coin.wallet || {}).balance) < need) { toast('金币不足，先去游戏里完成任务吧', 'error'); return; }
@@ -818,7 +797,7 @@
       wallet.loaded = false;
       showDialog({
         title: '兑换已提交',
-        html: '<p style="margin:0 0 8px">面额 <b>¥' + pickedTier + '</b>，扣除 ' + fmtNum(need) + ' 金币</p>' +
+        html: '<p style="margin:0 0 8px">已用 <b>' + fmtNum(need) + ' 金币</b> 兑换话费券，发放中</p>' +
           '<p style="margin:0;color:#8b929c;font-size:12.5px">' +
             escapeHtml(PAYOUT_STATUS[(ret && ret.status) || 'reviewing'] || '已提交，等待发放') + '，到账后可在兑换记录中查看。</p>',
         cancelText: '知道了'

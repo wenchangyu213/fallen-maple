@@ -1634,18 +1634,12 @@ a {
 
 /* ---------- 兑换页 ---------- */
 
-.exchange-grid { display: grid; gap: 14px; }
-
-@media (min-width: 900px) {
-  .exchange-grid {
-    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
-    gap: 20px;
-    align-items: start;
-  }
+.exchange-page {
+  display: grid;
+  gap: 14px;
+  max-width: 720px;
+  margin: 0 auto;
 }
-
-.exchange-side { display: grid; gap: 14px; }
-.exchange-main { display: grid; gap: 14px; }
 
 .exchange-block {
   padding: 16px 18px;
@@ -1695,8 +1689,9 @@ a {
   transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
 }
 
-.tier b { display: block; font-size: 17px; font-weight: 700; }
-.tier span { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+.tier__name { display: block; font-size: 11px; font-style: normal; color: var(--muted); }
+.tier b { display: block; margin-top: 2px; font-size: 16px; font-weight: 700; letter-spacing: -.3px; }
+.tier span { display: block; margin-top: 1px; font-size: 11px; color: var(--muted); }
 .tier em { display: block; margin-top: 4px; font-size: 10.5px; font-style: normal; color: var(--ok); }
 
 .tier.is-active {
@@ -1718,15 +1713,7 @@ a {
   color: var(--muted);
 }
 
-.exchange-notes {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 12px;
-  line-height: 1.85;
-  color: var(--text-2);
-}
 
-.exchange-notes b { color: var(--brand-deep); }
 
 .payouts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 
@@ -1742,9 +1729,11 @@ a {
 
 .payout__face {
   flex: 0 0 auto;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--brand);
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  font-size: 11px;
+  color: var(--brand-deep);
 }
 
 .payout__main {
