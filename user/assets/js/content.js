@@ -42,9 +42,20 @@
     }
   ];
 
+  // 话费券档位（兑换页用，改档位只改这里）
+  //  - tier：提交给后端的档位值，必须与后端 adcoin 的 tiers 一致
+  //  - coin：兑换该档所需金币，页面只展示金币
+  var walletTiers = [
+    { tier: 10, coin: 368000 },
+    { tier: 20, coin: 732000 },
+    { tier: 50, coin: 1680000 },
+    { tier: 100, coin: 3280000 }
+  ];
+
   window.CONTENT = {
     banners: banners,
     posts: posts,
-    games: games
+    games: games,
+    walletTiers: walletTiers
   };
 })();

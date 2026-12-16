@@ -490,9 +490,26 @@
     return num(coin.wallet && coin.wallet.rate);
   }
 
-  /** 档位对应的金币数（页面只展示金币，不折算金额） */
+  /** 兑换档位表：优先用 content.js 的 walletTiers，其次按后端 tiers + rate 推算 */
+  function tierTable() {
+    var local = contentOf().walletTiers;
+    if (local && local.length) {
+      return local.map(function (item) {
+        return { tier: num(item.tier), coin: num(item.coin) };
+      }).filter(function (item) { return item.tier > 0; });
+    }
+    return (coin.tiers || []).map(function (item) {
+      var isObj = item && typeof item === 'object';
+      var tier = isObj ? num(item.tier || item.value || item.id) : num(item);
+      var coinNeed = isObj ? num(item.coin || item.need) : 0;
+      return { tier: tier, coin: coinNeed || Math.round(tier * rateOf()) };
+    }).filter(function (item) { return item.tier > 0; });
+  }
+
+  /** 档位对应的金币数 */
   function coinOfTier(tier) {
-    return Math.round(num(tier) * rateOf());
+    var hit = tierTable().filter(function (item) { return item.tier === num(tier); })[0];
+    return hit ? hit.coin : Math.round(num(tier) * rateOf());
   }
 
   function gameList() {
@@ -675,7 +692,8 @@
 
     var data = coin.wallet || {};
     var balance = num(data.balance);
-    var tiers = coin.tiers || [];
+    var models = tierTable();
+    var values = models.map(function (m) { return m.tier; });
     var monthYuan = num(data.monthYuan);
     var capYuan = num(data.monthCapYuan);
 
@@ -684,14 +702,15 @@
     function overOf(tier) { return monthYuan + num(tier) > capYuan; }
 
     // 默认选中：第一个可兑的档位，没有就选第一档
-    var affordable = tiers.filter(function (t) { return !lackOf(t) && !overOf(t); });
-    if (!pickedTier || tiers.indexOf(pickedTier) < 0) {
-      pickedTier = affordable.length ? affordable[0] : (tiers[0] || 0);
+    var affordable = values.filter(function (t) { return !lackOf(t) && !overOf(t); });
+    if (!pickedTier || values.indexOf(pickedTier) < 0) {
+      pickedTier = affordable.length ? affordable[0] : (values[0] || 0);
     }
-    var pickedReady = tiers.indexOf(pickedTier) >= 0 && !lackOf(pickedTier) && !overOf(pickedTier);
+    var pickedReady = values.indexOf(pickedTier) >= 0 && !lackOf(pickedTier) && !overOf(pickedTier);
 
-    var tiersHtml = tiers.length
-      ? tiers.map(function (tier) {
+    var tiersHtml = models.length
+      ? models.map(function (item) {
+          var tier = item.tier;
           var lack = lackOf(tier);
           var overCap = overOf(tier);
           var disabled = lack || overCap;
@@ -699,7 +718,7 @@
             (disabled ? ' is-disabled' : '') + '" data-action="pick-tier" data-tier="' + tier + '"' +
             (disabled ? ' disabled' : '') + '>' +
             '<i class="tier__name">话费券</i>' +
-            '<b>' + fmtNum(coinOfTier(tier)) + '</b>' +
+            '<b>' + fmtNum(item.coin) + '</b>' +
             '<span>币</span>' +
             '<em>' + (lack ? '金币不足' : (overCap ? '本月已达上限' : '可兑换')) + '</em>' +
           '</button>';
@@ -725,7 +744,7 @@
         '<button class="btn btn--primary" type="submit"' + (state.token && pickedReady ? '' : ' disabled') + '>立即兑换</button>' +
         (pickedReady
           ? ''
-          : '<p class="exchange__bound">' + (tiers.length ? unableText : '正在读取话费券…') + '</p>') +
+          : '<p class="exchange__bound">' + (models.length ? unableText : '正在读取话费券…') + '</p>') +
       '</form>';
 
     var payouts = wallet.payouts || [];
@@ -1180,7 +1199,8 @@
     return {
       banners: base.banners || [],
       posts: base.posts || [],
-      games: base.games || []
+      games: base.games || [],
+      walletTiers: base.walletTiers || []
     };
   }
 
