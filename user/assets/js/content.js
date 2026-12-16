@@ -24,6 +24,8 @@
   var games = [
     {
       id: 'stock',
+      // 金币任务 / 看广告结算用的游戏标识，与游戏内上报保持一致
+      apiId: 'capital-saga',
       name: '股市风云录',
       iconUrl: 'assets/img/game-stock.jpg',
       tags: ['模拟', '单机', '竖屏'],

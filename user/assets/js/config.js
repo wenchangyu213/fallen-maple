@@ -57,7 +57,12 @@
       modifyPass: 'modifyPass',
       sendRetpEmail: 'sendRetpEmail',
       retriPass: 'retriPass',
-      homeConfig: 'homeConfig'
+      homeConfig: 'homeConfig',
+      // 金币任务与奖励兑换（与游戏内看广告结算同源）
+      adHome: 'adHome',
+      walletHistory: 'walletHistory',
+      walletExchange: 'walletExchange',
+      walletBindPhone: 'walletBindPhone'
     },
 
     /**
@@ -74,7 +79,10 @@
       cdk: true,
       modifyPassword: true,
       bindEmail: true,
-      resetPassword: true
+      resetPassword: true,
+      // 金币任务（游戏作品页折叠面板）与奖励兑换页
+      tasks: true,
+      exchange: true
     },
 
     // 本地缓存键名，与小程序 wx.getStorageSync 的 key 保持一致

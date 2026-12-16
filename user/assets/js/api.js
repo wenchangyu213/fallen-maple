@@ -226,6 +226,28 @@
     return legacy('getUser', { user: user });
   }
 
+  /* ---------------- 金币任务 / 奖励兑换 ---------------- */
+
+  // 首页数据：钱包 + 该游戏的今日进度与任务（券由后端签发，网页端不消费）
+  function adHome(token, gameId) {
+    return legacy('adHome', { token: token, gameId: gameId || 'capital-saga' });
+  }
+
+  // 钱包汇总 + 兑换记录
+  function walletHistory(token, limit) {
+    return legacy('walletHistory', { token: token, limit: limit || 10 });
+  }
+
+  // 兑换话费档位：tier 为面额（元），phone 为空时后端沿用已绑定的号码
+  function walletExchange(token, tier, phone) {
+    return legacy('walletExchange', { token: token, tier: tier, phone: phone || '' });
+  }
+
+  // 绑定 / 更换充值手机号
+  function walletBindPhone(token, phone) {
+    return legacy('walletBindPhone', { token: token, phone: phone });
+  }
+
   window.Api = {
     Store: Store,
     rsaEncrypt: rsaEncrypt,
@@ -242,6 +264,10 @@
     resetPass: resetPass,
     homeConfig: homeConfig,
     tokenLogin: tokenLogin,
-    userInfo: userInfo
+    userInfo: userInfo,
+    adHome: adHome,
+    walletHistory: walletHistory,
+    walletExchange: walletExchange,
+    walletBindPhone: walletBindPhone
   };
 })();

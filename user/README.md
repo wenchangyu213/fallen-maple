@@ -45,11 +45,12 @@ user/
 | 小程序页面 | 网页路由 | 说明 |
 | --- | --- | --- |
 | `pages/index` | `/user/home` | 首页：活动 Banner 轮播（数据取自 `/homeConfig`，失败回退本地 `content.js`）+ 精选内容卡片列表 + 空态 |
-| `pages/games` | `/user/games` | 游戏作品列表（图标、名称、标签、简介、热度 / 关注 / 更新）；「点击下载」直连 PGYER 直装包（`/app/install/<aKey>` 会 302 到签名 APK），iOS 退回 PGYER 分发页 |
+| `pages/games` | `/user/games` | 游戏作品列表（图标、名称、标签、简介、热度 / 关注 / 更新）；「点击下载」直连 PGYER 直装包（`/app/install/<aKey>` 会 302 到签名 APK），iOS 退回 PGYER 分发页；每张游戏卡下方挂可折叠的「金币任务」面板（今日进度、倍率、各档位奖励，数据取自 `/adHome`） |
 | `pages/user`（未登录） | `/user/login` | 账号密码登录、协议勾选，注册 / 忘记密码 / 登录说明入口 |
-| `pages/user`（已登录） | `/user/mine` | 用户中心：信息卡（头像、昵称、账号、ID、刷新）+ 积分 / 等级 / 邮箱三格 + 功能宫格 + 关于 + 退出登录 |
+| `pages/user`（已登录） | `/user/mine` | 用户中心：信息卡（头像、昵称、账号、ID、刷新）+ 积分 / 等级 / 邮箱三格 + 金币余额卡（余额 / 折算金额 / 兑换入口）+ 功能宫格 + 关于 + 退出登录 |
 | `pages/user-register` | `/user/register` | 账号 / 密码 / 重复密码 / 昵称 |
 | `pages/user-excdk` | `/user/cdk` | 兑换 CDK |
+| —（后端 `adcoin` 钱包能力） | `/user/exchange` | 奖励兑换：金币余额、面额档位（¥5/10/20/30，按 `rate` 折算所需金币）、充值手机号、提交兑换、兑换记录列表 |
 | `pages/user-modifypassword` | `/user/pass` | 修改密码（成功后自动退出，需用新密码重新登录） |
 | `pages/user-bindemail` | `/user/email` | 绑定 / 更换邮箱（先发验证码，再提交验证码） |
 | `pages/user-retPass` | `/user/reset` | 邮箱验证码找回密码（需先绑定邮箱，新密码可一键复制） |
@@ -90,6 +91,10 @@ user/
 | `/bindEmail` | `user`、`code`、`token` | — |
 | `/sendRetpEmail` | `user`、`email` | — |
 | `/retriPass` | `user`、`email`、`code` | 新密码 |
+| `/adHome` | `token`、`gameId` | `wallet`（balance / pending / rate / tiers 相关）、`game`（today / tasks / mult / cooling）、`tiers`、`phone` |
+| `/walletHistory` | `token`、`limit` | `wallet`、`payouts`（兑换记录） |
+| `/walletExchange` | `token`、`tier`（面额，元）、`phone`（空则沿用已绑定） | `outBillNo`、`status`、`faceValue`、`wallet` |
+| `/walletBindPhone` | `token`、`phone` | `phone`（脱敏） |
 
 密码用 `config.js` 里的 RSA 公钥加密后再提交，公钥与小程序 `utils/util.js` 一致，两端共用同一后端。
 
@@ -101,7 +106,9 @@ features: {
   cdk: true,              // 兑换 CDK
   modifyPassword: true,   // 修改密码
   bindEmail: true,        // 绑定 / 更换邮箱
-  resetPassword: true     // 找回密码（登录页「忘记密码」）
+  resetPassword: true,    // 找回密码（登录页「忘记密码」）
+  tasks: true,            // 金币任务面板（游戏页，折叠）
+  exchange: true          // 奖励兑换页与个人中心金币卡片
 }
 ```
 
@@ -114,6 +121,7 @@ features: {
 - 小程序里兑换 CDK 是写死的 `return`（固定提示「无效的CDK」），改密 / 绑邮箱 / 找回密码入口被注释；网页版全部接真实接口并已跑通。
 - 协议文本做了平台通用化：不出现「微信 / 小程序」等平台名称，统一表述为「本平台」；登录说明按网页版改写。
 - 表单校验由 weui 的 `mp-form` 规则改为原生实现，提示文案保持一致；提示与加载状态改为网页版 toast / 浮层。
+- 金币（话费币）任务与奖励兑换是后端 `adcoin` 服务已有的能力，小程序端未做入口；网页版补了个人中心金币卡、游戏卡折叠任务面板和 `/user/exchange` 兑换页。金币结算仍发生在游戏内看激励视频时，网页端只读进度、做兑换，不参与发币。
 ## 部署与跨域（重要）
 
 线上由 Netlify 托管（`luobinfenglin.top`）。后端 Lambda 的 CORS 只在**实际响应**里回 `access-control-allow-origin`，对 `OPTIONS` 预检不应答（返回 200 但无 CORS 头），因此前端做了两件事：

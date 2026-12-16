@@ -299,7 +299,9 @@
     checkin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M8 3.5v4M16 3.5v4M3.5 10.5h17"/><path d="m9.2 15.4 2 2 3.6-3.6"/></svg>',
     ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="7" width="18.8" height="10" rx="2.4"/><path d="M9 7v10" stroke-dasharray="2 2.2"/><path d="M12.2 10.6h6.2M12.2 13.4h4.2" stroke-width="1.5"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.2" y="10.2" width="15.6" height="9.8" rx="2.6"/><path d="M8 10.2V7.6a4 4 0 0 1 8 0v2.6"/><path d="M12 14v2.2"/></svg>',
-    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.4" width="17.6" height="13.2" rx="2.6"/><path d="m4.4 7.6 7.6 5 7.6-5"/></svg>'
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.4" width="17.6" height="13.2" rx="2.6"/><path d="m4.4 7.6 7.6 5 7.6-5"/></svg>',
+    coin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6v8.8M9.4 10.2h4.2a1.9 1.9 0 0 1 0 3.8H9.4"/></svg>',
+    gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="9" width="17.2" height="11.4" rx="2.2"/><path d="M2.6 9h18.8v3.2H2.6zM12 9v11.4"/><path d="M12 9c-1.4-3.2-6.2-3-5.4.5M12 9c1.4-3.2 6.2-3 5.4.5"/></svg>'
   };
 
   function currentAccount() {
@@ -317,6 +319,7 @@
 
   function renderMine() {
     setHeader({ title: '个人中心', back: null });
+    if (CFG.features.exchange) ensureWallet();
 
     var user = state.user || {};
     var account = currentAccount();
@@ -328,6 +331,7 @@
 
     var tiles = [];
     if (CFG.features.dailyCheckin && !user.wxid) tiles.push(tile('checkin', ICON.checkin, '每日签到', !state.token));
+    if (CFG.features.exchange) tiles.push(tile('exchange', ICON.coin, '兑换奖励', !state.token));
     if (CFG.features.cdk) tiles.push(tile('cdk', ICON.ticket, '兑换 CDK', false));
     if (CFG.features.modifyPassword) tiles.push(tile('pass', ICON.lock, '修改密码', false));
     if (CFG.features.bindEmail) tiles.push(tile('email', ICON.mail, user.email ? '更换邮箱' : '绑定邮箱', false));
@@ -360,11 +364,12 @@
       (state.token ? '' : '<div class="form-tip">当前会话未取到登录凭证，签到等操作暂不可用；请退出登录后重试。</div>');
 
     var restHtml = '' +
+      (CFG.features.exchange ? walletCardHtml() : '') +
       (tiles.length ? '<div class="tiles">' + tiles.join('') + '</div>' : '') +
       '<div class="group__title">关于</div>' +
       '<div class="group">' + aboutRows + '</div>' +
       '<button type="button" class="btn btn--quiet" data-action="logout">退出登录</button>' +
-      '<p class="mine__foot">网页版 v1.0</p>';
+      '<p class="mine__foot">网页版 v1.1</p>';
 
     return '<div class="mine-grid">' +
       '<div class="mine-side">' + heroHtml + '</div>' +
@@ -380,6 +385,8 @@
       var merged = Object.assign({}, info || {}, { token: state.token });
       state.user = merged;
       Store.set(K.user, merged);
+      wallet.loaded = false;
+      ensureWallet(true);
       toast('已更新最新资料', 'ok');
       render();
     }).catch(function (error) {
@@ -421,8 +428,407 @@
     Store.remove(K.token);
     Store.remove(K.user);
     Store.remove(K.avatar);
+    // 换账号时清掉金币与任务缓存，避免残留上一位用户的数据
+    coin.games = {};
+    coin.wallet = null;
+    coin.tiers = [];
+    coin.phone = '';
+    coin.loaded = false;
+    coin.error = '';
+    wallet.loaded = false;
+    wallet.payouts = [];
+    pickedTier = 0;
     toast('已退出登录');
     navigate('login', true);
+  }
+
+  /* ============================ 金币 · 任务 · 兑换 ============================ */
+
+  /**
+   * 数据来源（后端 adcoin 服务）：
+   *  - adHome：钱包 + 指定游戏今日进度与任务档位（看视频 / 点击广告的里程奖励）
+   *  - walletHistory：钱包汇总 + 兑换（话费充值）记录
+   *  - walletExchange：按面额档位扣金币建单
+   * 金币结算发生在游戏内看广告时，网页端只读进度、做兑换。
+   */
+
+  var coin = {
+    loading: false,
+    loaded: false,
+    games: {},     // gameId -> game 视图（today / tasks / mult / cooling）
+    wallet: null,  // 账户视图（balance / pending / rate / tiers 等）
+    tiers: [],
+    phone: '',
+    active: true,
+    error: ''
+  };
+
+  var wallet = { loading: false, loaded: false, payouts: [], error: '' };
+
+  var tasksOpen = {};      // gameId -> 折叠面板是否展开
+  var pickedTier = 0;      // 兑换页选中的面额
+
+  var PAYOUT_STATUS = {
+    created: '已提交，充值处理中',
+    reviewing: '已提交，等待发放',
+    processing: '充值处理中',
+    done: '已到账',
+    failed: '发放失败',
+    canceled: '已取消'
+  };
+
+  function num(value) {
+    var n = Number(value);
+    return isFinite(n) ? n : 0;
+  }
+
+  function fmtNum(value) {
+    return String(Math.round(num(value))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function rateOf() {
+    return num(coin.wallet && coin.wallet.rate);
+  }
+
+  /** 金币折算人民币（两位小数） */
+  function yuanOf(balance) {
+    var rate = rateOf();
+    return rate ? (num(balance) / rate).toFixed(2) : '0.00';
+  }
+
+  /** 档位面额对应的金币数 */
+  function coinOfTier(tier) {
+    return Math.round(num(tier) * rateOf());
+  }
+
+  function gameList() {
+    return (contentOf().games || []).map(function (game, i) {
+      return { key: game.apiId || game.id || ('g' + i), game: game };
+    });
+  }
+
+  function rerenderIf(names) {
+    if (!names.length) return;
+    var current = parsePath().name;
+    if (names.indexOf(current) >= 0) render();
+  }
+
+  /** 拉游戏任务与钱包（自带缓存，force 时强制刷新） */
+  function ensureCoin(force) {
+    if (!CFG.features.tasks || !state.token) return;
+    if (coin.loading) return;
+    if (coin.loaded && !force) return;
+
+    var keys = gameList().map(function (x) { return x.key; });
+    if (!keys.length) keys = ['capital-saga'];
+
+    coin.loading = true;
+    if (force) coin.error = '';
+
+    var index = 0;
+    function step() {
+      if (index >= keys.length) {
+        coin.loading = false;
+        coin.loaded = true;
+        rerenderIf(['games', 'mine', 'exchange']);
+        return;
+      }
+      var key = keys[index++];
+      Api.adHome(state.token, key).then(function (data) {
+        coin.games[key] = (data && data.game) || null;
+        if (data) {
+          if (data.wallet) coin.wallet = data.wallet;
+          if (data.tiers && data.tiers.length) coin.tiers = data.tiers;
+          if (typeof data.phone === 'string') coin.phone = data.phone;
+          coin.active = data.active !== false;
+        }
+        step();
+      }).catch(function (error) {
+        coin.loading = false;
+        coin.loaded = true;
+        coin.error = (error && error.message) || '任务读取失败';
+        rerenderIf(['games', 'mine', 'exchange']);
+      });
+    }
+    step();
+  }
+
+  /** 拉钱包与兑换记录 */
+  function ensureWallet(force) {
+    if (!CFG.features.exchange || !state.token) return;
+    if (wallet.loading) return;
+    if (wallet.loaded && !force) return;
+
+    wallet.loading = true;
+    if (force) wallet.error = '';
+
+    Api.walletHistory(state.token, 10).then(function (data) {
+      wallet.loading = false;
+      wallet.loaded = true;
+      wallet.error = '';
+      if (data) {
+        if (data.wallet) coin.wallet = data.wallet;
+        wallet.payouts = data.payouts || [];
+      }
+      rerenderIf(['mine', 'exchange']);
+    }).catch(function (error) {
+      wallet.loading = false;
+      wallet.loaded = true;
+      wallet.error = (error && error.message) || '钱包读取失败';
+      rerenderIf(['mine', 'exchange']);
+    });
+  }
+
+  /** 个人中心的金币卡片 */
+  function walletCardHtml(compact) {
+    var data = coin.wallet || {};
+    var balance = num(data.balance);
+    var rate = rateOf();
+    var ready = !!coin.wallet;
+    var pending = num(data.pending);
+
+    return '' +
+      '<section class="wallet' + (compact ? ' wallet--flush' : '') + '">' +
+        '<div class="wallet__head">' +
+          '<span class="wallet__title">金币余额</span>' +
+          (compact ? '' : '<a class="wallet__link" data-link="exchange">兑换奖励</a>') +
+        '</div>' +
+        '<div class="wallet__amount">' +
+          '<b>' + (ready ? fmtNum(balance) : '—') + '</b><span>币</span>' +
+        '</div>' +
+        (ready
+          ? '<div class="wallet__meta">' +
+              '<span>约 ¥' + yuanOf(balance) + '</span>' +
+              (pending > 0 ? '<span>待结算 ' + fmtNum(pending) + ' 币</span>' : '') +
+            '</div>' +
+            '<p class="wallet__hint">' +
+              (rate ? '每 ' + fmtNum(rate) + ' 币可兑 ¥1，看视频积累金币' : '看游戏内视频任务积累金币') +
+            '</p>'
+          : '<p class="wallet__hint">' + (wallet.error ? escapeHtml(wallet.error) : '读取中…') + '</p>') +
+      '</section>';
+  }
+
+  /** 游戏卡片下方可折叠的任务面板 */
+  function taskPanelHtml(key) {
+    if (!state.token) {
+      return '' +
+        '<div class="tasks tasks--guest">' +
+          '<span class="tasks__title">金币任务</span>' +
+          '<span class="tasks__brief">登录后可查看今日任务与金币进度</span>' +
+          '<a class="tasks__cta" data-link="login">去登录</a>' +
+        '</div>';
+    }
+
+    var data = coin.games[key];
+    var open = !!tasksOpen[key];
+    var head = '';
+    var body = '';
+
+    if (!data) {
+      head = '<span class="tasks__title">金币任务</span>' +
+        '<span class="tasks__brief">' + (coin.error ? escapeHtml(coin.error) : '读取中…') + '</span>';
+    } else if (data.cooling) {
+      head = '<span class="tasks__title">金币任务</span>' +
+        '<span class="tasks__brief">今日任务已完成 · 冷却期还可领 ' +
+          Math.max(0, num(data.cooling.cap) - num(data.cooling.used)) + ' 次</span>';
+      body = '<p class="tasks__note">连续达标后进入冷却，冷却期每看一次视频得 ' +
+        fmtNum(data.cooling.coin) + ' 币，明日恢复任务档位。</p>';
+    } else {
+      var today = data.today || {};
+      var list = data.tasks || [];
+      var claimed = list.filter(function (t) { return t.claimed; }).length;
+      var mult = num(data.mult) / 100;
+
+      head = '<span class="tasks__title">金币任务</span>' +
+        '<span class="tasks__brief">已完成 ' + claimed + '/' + list.length +
+          ' · 今日 +' + fmtNum(today.coin) + ' 币 · 倍率 ×' + mult.toFixed(2) + '</span>';
+
+      body = (list.length
+        ? '<ul class="task-list">' + list.map(function (task) {
+            var count = task.key === 'click' ? num(today.click) : num(today.watch);
+            var need = Math.max(1, num(task.need));
+            var pct = Math.min(100, Math.round(Math.min(count, need) / need * 100));
+            var label = (task.key === 'click' ? '点击广告' : '观看视频') + ' ' + need + ' 次';
+            var tag = task.claimed ? '已发放' : (task.done ? '已达成' : '进行中');
+            return '<li class="task' + (task.claimed ? ' is-claimed' : '') + '">' +
+              '<div class="task__row">' +
+                '<span class="task__name">' + escapeHtml(label) + '</span>' +
+                '<span class="task__coin">+' + fmtNum(task.coin) + '</span>' +
+              '</div>' +
+              '<div class="task__bar"><i style="width:' + pct + '%"></i></div>' +
+              '<div class="task__foot">' +
+                '<span>' + Math.min(count, need) + '/' + need + '</span>' +
+                '<em class="task__tag">' + tag + '</em>' +
+              '</div>' +
+            '</li>';
+          }).join('') + '</ul>'
+        : '<p class="tasks__note">今日没有可执行的任务</p>') +
+        '<p class="tasks__note">金币在游戏内看广告时自动结算，进度与游戏内实时同步。</p>' +
+        '<button type="button" class="tasks__refresh" data-action="refresh-tasks">刷新进度</button>';
+    }
+
+    return '' +
+      '<div class="tasks' + (open ? ' is-open' : '') + '">' +
+        '<button type="button" class="tasks__head" data-action="toggle-tasks" data-game="' + escapeHtml(key) + '">' +
+          head +
+          '<span class="tasks__chev"></span>' +
+        '</button>' +
+        (body ? '<div class="tasks__body"' + (open ? '' : ' hidden') + '>' + body + '</div>' : '') +
+      '</div>';
+  }
+
+  /* ============================ 视图：兑换奖励 ============================ */
+
+  function renderExchange() {
+    setHeader({ title: '兑换奖励', back: 'mine' });
+    ensureCoin();
+    ensureWallet();
+
+    var data = coin.wallet || {};
+    var balance = num(data.balance);
+    var tiers = coin.tiers || [];
+    var monthYuan = num(data.monthYuan);
+    var capYuan = num(data.monthCapYuan);
+
+    // 默认选中：第一个「金币够且不超月上限」的档位，没有就选第一档
+    var affordable = tiers.filter(function (t) {
+      return balance >= coinOfTier(t) && monthYuan + num(t) <= capYuan;
+    });
+    if (!pickedTier || tiers.indexOf(pickedTier) < 0) {
+      pickedTier = affordable.length ? affordable[0] : (tiers[0] || 0);
+    }
+    // 当前选中的档位是否真的可兑（金币够 + 不超本月上限）
+    var pickedReady = tiers.indexOf(pickedTier) >= 0 &&
+      balance >= coinOfTier(pickedTier) &&
+      monthYuan + num(pickedTier) <= capYuan;
+
+    var tiersHtml = tiers.length
+      ? tiers.map(function (tier) {
+          var need = coinOfTier(tier);
+          var lack = balance < need;
+          var overCap = monthYuan + num(tier) > capYuan;
+          var disabled = lack || overCap;
+          return '<button type="button" class="tier' + (tier === pickedTier ? ' is-active' : '') +
+            (disabled ? ' is-disabled' : '') + '" data-action="pick-tier" data-tier="' + tier + '"' +
+            (disabled ? ' disabled' : '') + '>' +
+            '<b>¥' + tier + '</b>' +
+            '<span>' + fmtNum(need) + ' 币</span>' +
+            '<em>' + (lack ? '金币不足' : (overCap ? '超本月上限' : '可兑换')) + '</em>' +
+          '</button>';
+        }).join('')
+      : '<p class="exchange__empty">兑换档位读取中…</p>';
+
+    var phoneBound = coin.phone || '';
+    var formHtml = '' +
+      '<form class="form exchange-form" data-form="exchange" novalidate>' +
+        '<label class="field">' +
+          '<span class="field__label">充值手机号</span>' +
+          '<input class="input" type="tel" data-field="phone" maxlength="11" inputmode="numeric" ' +
+            'placeholder="' + (phoneBound ? '已绑定 ' + escapeHtml(phoneBound) + '，留空沿用' : '请输入 11 位手机号') + '" />' +
+          '<span class="field__error" data-error="phone"></span>' +
+        '</label>' +
+        (phoneBound
+          ? '<p class="exchange__bound">当前账号已绑定充值号码 ' + escapeHtml(phoneBound) + '，如需更换请填写新号码。</p>'
+          : '') +
+        '<button class="btn btn--primary" type="submit"' + (state.token && pickedReady ? '' : ' disabled') + '>立即兑换</button>' +
+        (pickedReady
+          ? ''
+          : '<p class="exchange__bound">' + (tiers.length ? '当前档位暂时无法兑换，先去游戏里完成任务积累金币吧。' : '正在读取兑换档位…') + '</p>') +
+      '</form>';
+
+    var payouts = wallet.payouts || [];
+    var historyHtml = payouts.length
+      ? '<ul class="payouts">' + payouts.map(function (item) {
+          return '<li class="payout">' +
+            '<span class="payout__face">¥' + num(item.faceValue) + '</span>' +
+            '<span class="payout__main">' +
+              '<b>' + fmtNum(item.coinAmount) + ' 币 → ' + escapeHtml(item.phone || '') + '</b>' +
+              '<em>' + escapeHtml(dateText(item.createdAt)) + '</em>' +
+            '</span>' +
+            '<span class="payout__tag">' + escapeHtml(PAYOUT_STATUS[item.status] || item.status || '') + '</span>' +
+          '</li>';
+        }).join('') + '</ul>'
+      : '<p class="exchange__empty">' + (wallet.error ? escapeHtml(wallet.error) : '还没有兑换记录') + '</p>';
+
+    return '' +
+      '<div class="exchange-grid">' +
+        '<div class="exchange-side">' +
+          walletCardHtml(true) +
+          '<div class="exchange-block">' +
+            '<h3 class="exchange-block__title">兑换说明</h3>' +
+            '<ul class="exchange-notes">' +
+              '<li>金币由游戏内的视频任务产出，按档位兑换等值话费。</li>' +
+              '<li>兑换比例：<b>' + (rateOf() ? fmtNum(rateOf()) + ' 币 = ¥1' : '读取中…') + '</b>。</li>' +
+              '<li>每月上限 ¥' + (capYuan || '—') + '，本月已兑 ¥' + monthYuan + '。</li>' +
+              '<li>提交后由后台发放，通常 1–3 个工作日到账。</li>' +
+            '</ul>' +
+          '</div>' +
+        '</div>' +
+        '<div class="exchange-main">' +
+          '<div class="exchange-block">' +
+            '<h3 class="exchange-block__title">选择面额<span class="exchange-block__hint">余额 ' + (coin.wallet ? fmtNum(balance) + ' 币' : '—') + '</span></h3>' +
+            '<div class="tiers">' + tiersHtml + '</div>' +
+            formHtml +
+          '</div>' +
+          '<div class="exchange-block">' +
+            '<h3 class="exchange-block__title">兑换记录' +
+              '<button type="button" class="exchange-block__refresh" data-action="refresh-exchange">刷新</button>' +
+            '</h3>' +
+            historyHtml +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function dateText(sec) {
+    var n = Number(sec);
+    if (!isFinite(n) || n <= 0) return '';
+    var d = new Date(n * 1000);
+    function pad(x) { return x < 10 ? '0' + x : String(x); }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function onExchangeSubmit(form) {
+    if (!state.token) { toast('请先登录', 'error'); return; }
+    if (!pickedTier) { toast('请选择兑换面额', 'error'); return; }
+
+    var need = coinOfTier(pickedTier);
+    if (num((coin.wallet || {}).balance) < need) { toast('金币不足，先去游戏里完成任务吧', 'error'); return; }
+
+    var phoneNode = fieldNode(form, 'phone');
+    var phone = phoneNode ? phoneNode.value.trim() : '';
+    if (phone && !/^1\d{10}$/.test(phone)) {
+      setFieldError(form, 'phone', '请输入 11 位手机号');
+      toast('手机号格式不正确', 'error');
+      return;
+    }
+    if (!phone && !coin.phone) {
+      setFieldError(form, 'phone', '请填写充值手机号');
+      toast('请填写充值手机号', 'error');
+      return;
+    }
+
+    var button = form.querySelector('button[type="submit"]');
+    var restore = busy(button, '提交中');
+
+    Api.walletExchange(state.token, pickedTier, phone).then(function (ret) {
+      restore();
+      if (ret && ret.wallet) coin.wallet = Object.assign({}, coin.wallet, ret.wallet);
+      wallet.loaded = false;
+      showDialog({
+        title: '兑换已提交',
+        html: '<p style="margin:0 0 8px">面额 <b>¥' + pickedTier + '</b>，扣除 ' + fmtNum(need) + ' 金币</p>' +
+          '<p style="margin:0;color:#8b929c;font-size:12.5px">' +
+            escapeHtml(PAYOUT_STATUS[(ret && ret.status) || 'reviewing'] || '已提交，等待发放') + '，到账后可在兑换记录中查看。</p>',
+        cancelText: '知道了'
+      });
+      ensureWallet(true);
+      render();
+    }).catch(function (error) {
+      restore();
+      toast(error.message || '兑换失败，请稍后重试', 'error');
+    });
   }
 
   /* ============================ 视图：兑换 CDK ============================ */
@@ -888,28 +1294,34 @@
 
   function renderGames() {
     setHeader({ title: '游戏作品', docTitle: '游戏作品' });
-    var games = contentOf().games;
-    var list = games.length
-      ? '<div class="games' + (games.length === 1 ? ' is-single' : '') + '">' + games.map(function (game) {
+    if (CFG.features.tasks) ensureCoin();
+
+    var items = gameList();
+    var list = items.length
+      ? '<div class="games' + (items.length === 1 ? ' is-single' : '') + '">' + items.map(function (item) {
+          var game = item.game;
           var tags = (game.tags || []).map(function (tag) {
             return '<span class="tag">' + escapeHtml(tag) + '</span>';
           }).join('');
-          return '<article class="game">' +
-            '<img class="game__icon" src="' + escapeHtml(game.iconUrl || '') + '" alt="' + escapeHtml(game.name || '') + '" />' +
-            '<div class="game__main">' +
-              '<div class="game__head">' +
-                '<h3>' + escapeHtml(game.name || '') + '</h3>' + tags +
+          return '<article class="game-card">' +
+            '<div class="game">' +
+              '<img class="game__icon" src="' + escapeHtml(game.iconUrl || '') + '" alt="' + escapeHtml(game.name || '') + '" />' +
+              '<div class="game__main">' +
+                '<div class="game__head">' +
+                  '<h3>' + escapeHtml(game.name || '') + '</h3>' + tags +
+                '</div>' +
+                '<p class="game__short">' + escapeHtml(game.short || '') + '</p>' +
+                '<div class="game__meta">' +
+                  '<span>热度 ' + escapeHtml(game.heat || '—') + '</span>' +
+                  '<span>关注 ' + escapeHtml(game.follow || '—') + '</span>' +
+                  '<span>更新 ' + escapeHtml(game.updated || '—') + '</span>' +
+                '</div>' +
               '</div>' +
-              '<p class="game__short">' + escapeHtml(game.short || '') + '</p>' +
-              '<div class="game__meta">' +
-                '<span>热度 ' + escapeHtml(game.heat || '—') + '</span>' +
-                '<span>关注 ' + escapeHtml(game.follow || '—') + '</span>' +
-                '<span>更新 ' + escapeHtml(game.updated || '—') + '</span>' +
-              '</div>' +
+              (downloadHrefOf(game)
+                ? '<a class="game__go" href="' + escapeHtml(downloadHrefOf(game)) + '" download rel="noopener">点击下载</a>'
+                : '') +
             '</div>' +
-            (downloadHrefOf(game)
-              ? '<a class="game__go" href="' + escapeHtml(downloadHrefOf(game)) + '" download rel="noopener">点击下载</a>'
-              : '') +
+            (CFG.features.tasks ? taskPanelHtml(item.key) : '') +
           '</article>';
         }).join('') + '</div>'
       : '<div class="empty"><b>游戏还在路上</b><p>新作品完成后会在这里第一时间上架。</p></div>';
@@ -956,6 +1368,7 @@
     login: { render: renderLogin, requiresAuth: false },
     register: { render: renderRegister, requiresAuth: false },
     mine: { render: renderMine, requiresAuth: true, shell: 'wide' },
+    exchange: { render: renderExchange, requiresAuth: true, shell: 'wide' },
     cdk: { render: renderCdk, requiresAuth: true },
     pass: { render: renderModifyPassword, requiresAuth: true },
     reset: { render: renderResetPassword, requiresAuth: false },
@@ -1008,7 +1421,7 @@
   var BASE = (function () {
     var p = location.pathname.replace(/index\.html$/, '');
     if (/\/$/.test(p)) return p;
-    var m = p.match(/^(.*\/)(login|register|mine|cdk|pass|reset|email|policy|home|games)(\/[^\/]*)?$/);
+    var m = p.match(/^(.*\/)(login|register|mine|exchange|cdk|pass|reset|email|policy|home|games)(\/[^\/]*)?$/);
     return m ? m[1] : p.replace(/[^\/]*$/, '');
   })();
 
@@ -1102,6 +1515,29 @@
       var action = actionNode.dataset.action;
       var form = actionNode.closest('form');
 
+      if (action === 'toggle-tasks') {
+        var panel = actionNode.closest('.tasks');
+        var panelBody = panel ? panel.querySelector('.tasks__body') : null;
+        if (panel && panelBody) {
+          var willOpen = panelBody.hidden;
+          panelBody.hidden = !willOpen;
+          panel.classList.toggle('is-open', willOpen);
+          tasksOpen[actionNode.dataset.game || ''] = willOpen;
+        }
+        return;
+      }
+      if (action === 'refresh-tasks') { ensureCoin(true); toast('已刷新任务进度', 'ok'); return; }
+      if (action === 'refresh-exchange') {
+        ensureCoin(true);
+        ensureWallet(true);
+        toast('已刷新', 'ok');
+        return;
+      }
+      if (action === 'pick-tier') {
+        pickedTier = Number(actionNode.dataset.tier) || 0;
+        render();
+        return;
+      }
       if (action === 'checkin') { onCheckin(); return; }
       if (action === 'refresh') { onRefresh(); return; }
       if (action === 'logout') { onLogout(); return; }
@@ -1130,6 +1566,7 @@
       case 'login': onLoginSubmit(form); break;
       case 'register': onRegisterSubmit(form); break;
       case 'cdk': onCdkSubmit(form); break;
+      case 'exchange': onExchangeSubmit(form); break;
       case 'pass': onModifySubmit(form); break;
       case 'reset': onResetSubmit(form); break;
       case 'email': onBindEmailSubmit(form); break;

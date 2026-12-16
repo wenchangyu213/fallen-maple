@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#fc3154" />
-  <meta name="description" content="落饼枫林 · 游戏作品与账号中心：首页、游戏作品、我的（登录、签到、兑换 CDK）" />
+  <meta name="description" content="落饼枫林 · 游戏作品与账号中心：首页、游戏作品（含金币任务进度）、我的（签到、金币余额、奖励兑换、兑换 CDK）" />
   <title>落饼枫林</title>
   <!-- 站点图标：idx 放在 <base> 之后，深层路由（/user/policy/0）也不会取错路径 -->
 
@@ -13,7 +13,7 @@
     (function () {
       var p = location.pathname.replace(/index\.html$/, '');
       if (!/\/$/.test(p)) {
-        var m = p.match(/^(.*\/)(login|register|mine|cdk|pass|reset|email|policy|home|games)(\/[^\/]*)?$/);
+        var m = p.match(/^(.*\/)(login|register|mine|exchange|cdk|pass|reset|email|policy|home|games)(\/[^\/]*)?$/);
         p = m ? m[1] : p.replace(/[^\/]*$/, '');
       }
       document.write('<base href="' + p + '">');
