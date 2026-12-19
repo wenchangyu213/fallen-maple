@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>拼图益次元 · 创意工坊</title>
+  <script type="module" crossorigin src="./assets/index-CxctNS_S.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BHowG6w7.css">
+</head>
+<body>
+<div id="boot" class="boot">
+  <div class="boot-logo">拼图益次元</div>
+  <div class="boot-bar"><i id="bootBar"></i></div>
+  <div class="boot-tip" id="bootTip">正在加载引擎…</div>
+</div>
+
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <div class="brand">创意工坊 <span class="ver">v1.0</span></div>
+    <div class="tabs">
+      <button class="tab on" data-pane="edit">编辑</button>
+      <button class="tab" data-pane="play">试玩</button>
+      <button class="tab" data-pane="dsl">DSL</button>
+      <button class="tab" data-pane="check">校验</button>
+      <button class="tab" data-pane="mine">我的投稿</button>
+    </div>
+    <div class="grow"></div>
+    <button class="btn ghost" id="btnRules">规范</button>
+    <button class="btn ghost" id="btnReport">举报</button>
+    <button class="btn ghost" id="btnHelp">说明</button>
+  </header>
+
+  <main class="body">
+    <aside class="side">
+      <div class="field">
+        <label>章节</label>
+        <select id="selChapter"></select>
+      </div>
+      <div class="field">
+        <label>关卡</label>
+        <select id="selLevel"></select>
+      </div>
+      <div class="field row">
+        <button class="btn sm" id="btnNewLevel">新建空白关</button>
+        <button class="btn sm ghost" id="btnClone">复制本关</button>
+      </div>
+      <div class="field">
+        <label>工作层 Y<span class="val" id="valY">0</span></label>
+        <input type="range" id="rngY" min="0" max="8" step="1" value="0" />
+      </div>
+      <div class="field">
+        <label>积木颜色</label>
+        <div class="palette" id="palette"></div>
+      </div>
+      <div class="field">
+        <label>格子形状</label>
+        <div class="specs" id="specs"></div>
+      </div>
+      <div class="field row">
+        <button class="btn sm" id="btnFill">填充层</button>
+        <button class="btn sm ghost" id="btnClearLayer">清空层</button>
+        <button class="btn sm ghost" id="btnClearAll">清空全部</button>
+      </div>
+      <div class="field">
+        <label>关卡名</label>
+        <input id="inpName" type="text" maxlength="24" placeholder="给这关起个名字" />
+      </div>
+      <div class="field">
+        <label>建议星数</label>
+        <select id="selStars"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+      </div>
+      <div class="field row">
+        <button class="btn sm pri" id="btnPlay">试玩本关</button>
+      </div>
+      <div class="field row">
+        <button class="btn sm" id="btnSubmitLevel">投稿本关</button>
+        <button class="btn sm ghost" id="btnSubmitChapter">投稿整章</button>
+      </div>
+    </aside>
+
+    <section class="stage">
+      <canvas id="cv"></canvas>
+      <div class="hud" id="hud"></div>
+      <div class="hint" id="hint">左键放置 · Shift/右键拖动旋转 · 滚轮缩放 · Shift+左键删除</div>
+      <div class="playbar" id="playBar" hidden>
+        <span id="playStat">已放 0/0 格</span>
+        <button class="btn sm" id="playUndo">撤销一步</button>
+        <button class="btn sm ghost" id="playExit">退出试玩</button>
+      </div>
+    </section>
+
+    <aside class="pane" id="pane">
+      <div class="pane-body" data-pane="edit">
+        <h3>本关概况</h3>
+        <dl class="kv" id="kvEdit"></dl>
+        <h3>操作</h3>
+        <p class="tip">选颜色和格子形状，然后在场景里点网格放置。同色相邻的格子会被自动切成同一块积木。</p>
+        <div class="field row">
+          <button class="btn sm" id="btnRecut">重新切块</button>
+          <button class="btn sm ghost" id="btnUndo">撤销</button>
+        </div>
+        <h3>层分布</h3>
+        <div class="layers" id="layerList"></div>
+      </div>
+
+      <div class="pane-body" data-pane="play" hidden>
+        <h3>试玩</h3>
+        <p class="tip">先点一块积木，再点场景里要落的那一格——系统会自己找合适的朝向吸附。全部放完才算通过，投稿前必须完整过一遍。</p>
+        <div class="pieces" id="playList"></div>
+      </div>
+
+      <div class="pane-body" data-pane="dsl" hidden>
+        <h3>DSL 文本</h3>
+        <p class="tip">可以把这一段贴给 AI 让它改，也可以把 AI 写的贴回来点「载入编辑区」。</p>
+        <div class="field row">
+          <button class="btn sm" id="btnDslLoad">载入编辑区</button>
+          <button class="btn sm ghost" id="btnDslGen">用编辑区重新生成</button>
+        </div>
+        <textarea id="taDsl" spellcheck="false"></textarea>
+        <div class="msg" id="dslMsg"></div>
+      </div>
+
+      <div class="pane-body" data-pane="check" hidden>
+        <h3>校验结果</h3>
+        <div id="checkOut"></div>
+      </div>
+
+      <div class="pane-body" data-pane="mine" hidden>
+        <h3>我的投稿</h3>
+        <p class="tip">只用这台浏览器里的匿名标识查询，换设备或清缓存就找不回来了。</p>
+        <div class="field row"><button class="btn sm" id="btnMineRefresh">刷新</button></div>
+        <div id="mineList"></div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- 投稿弹窗 -->
+<div class="modal" id="subModal" hidden>
+  <div class="modal-box">
+    <h3 id="subKind">单关投稿</h3>
+    <div class="field">
+      <label>标题</label>
+      <input id="subTitle" type="text" maxlength="40" placeholder="给作品起个标题" />
+    </div>
+    <div class="field">
+      <label>昵称（选填，最多 64 字符；中文算 2 个）</label>
+      <input id="subNick" type="text" placeholder="想让别人记住的名字，可以不填" />
+    </div>
+    <label class="agree"><input type="checkbox" id="subAgree" /> 我确认这是我自己设计的原创内容，并同意落饼枫林在游戏内使用、修改并在论坛致谢时提及我的昵称。</label>
+    <div class="modal-foot">
+      <button class="btn ghost" id="subCancel">取消</button>
+      <button class="btn pri" id="subGo">提交</button>
+    </div>
+  </div>
+</div>
+
+<!-- 规范弹窗 -->
+<div class="modal" id="rulesModal" hidden>
+  <div class="modal-box rules">
+    <h3>玩家创意工坊 · 内容规范</h3>
+    <ol>
+      <li>只能提交你自己设计的关卡或章节。改编官方章节时，可以改布局和配色，但不能把别人的投稿当成自己的。</li>
+      <li>不得包含违法、色情、暴力、赌博、恐怖、政治敏感内容，或用格子拼出上述内容的图形、文字、符号。</li>
+      <li>不得包含侮辱、歧视、人身攻击，也不要在昵称和标题里写联系方式、广告、外链。</li>
+      <li>昵称最长 64 个字符（中文算 2 个），重复、冒充官方、冒充他人的昵称会被拒绝。</li>
+      <li>投稿会在人工审核后决定是否采用；采用后会出现在游戏里，但不会显示你的昵称，昵称只用于工坊页与论坛致谢。</li>
+      <li>同一份作品重复提交只保留最新一版；已被采用的稿件会被锁定，不能再修改。</li>
+      <li>发现违规内容可以通过页面右上角「举报」发邮件给我们，我们会在 24 小时内处理。</li>
+    </ol>
+    <h3>怎么用 AI 帮忙</h3>
+    <p class="tip">切到「DSL」，点「用编辑区重新生成」，把文本复制给豆包 / DeepSeek / ChatGPT / Claude，让它按你的想法改；改完把文本贴回来点「载入编辑区」。</p>
+    <div class="modal-foot"><button class="btn pri" id="rulesClose">知道了</button></div>
+  </div>
+</div>
+
+</body>
+</html>
