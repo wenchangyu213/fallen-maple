@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>拼图益次元 · 创意工坊</title>
-  <script type="module" crossorigin src="./assets/index-Wfgvk_fD.js"></script>
+  <script type="module" crossorigin src="./assets/index-CtlaLSh9.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-BHowG6w7.css">
 </head>
 <body>
@@ -37,11 +37,16 @@
         <select id="selChapter"></select>
       </div>
       <div class="field">
+        <label>章节名<span class="val" id="chNameTag"></span></label>
+        <input id="inpChapter" type="text" maxlength="24" placeholder="给这一章起个名字" />
+      </div>
+      <div class="field">
         <label>关卡</label>
         <select id="selLevel"></select>
       </div>
       <div class="field row">
         <button class="btn sm" id="btnNewLevel">新建空白关</button>
+        <button class="btn sm" id="btnNewChapter">新建空白章</button>
         <button class="btn sm ghost" id="btnClone">复制本关</button>
       </div>
       <div class="field">
@@ -140,8 +145,9 @@
   <div class="modal-box">
     <h3 id="subKind">单关投稿</h3>
     <div class="field">
-      <label>标题</label>
+      <label id="subTitleLabel">关卡名</label>
       <input id="subTitle" type="text" maxlength="40" placeholder="给作品起个标题" />
+      <div class="mut" id="subTitleHint" style="margin-top:4px;display:none">官方章节名不可改，改编后的关卡名可以自己填</div>
     </div>
     <div class="field">
       <label>昵称（选填，最多 64 字符；中文算 2 个）</label>
