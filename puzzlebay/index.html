@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拼图益次元 Puzzle Bay · 拖积木，把蓝图搭成一座岛</title>
+<meta name="description" content="《拼图益次元》是一款低多边形积木拼装游戏：把积木拖进蓝图线框，一格一格搭起整座小岛。五座岛、56 座建筑，单机可玩。">
+<meta name="theme-color" content="#FFE8C8">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="拼图益次元 Puzzle Bay">
+<meta property="og:title" content="拼图益次元 Puzzle Bay">
+<meta property="og:description" content="拖积木，贴进蓝图，把整座小岛重新搭起来。">
+<meta property="og:image" content="https://luofeng-studio.com/puzzlebay/assets/hero-kv.png">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<link rel="canonical" href="https://luofeng-studio.com/puzzlebay/">
+<meta property="og:url" content="https://luofeng-studio.com/puzzlebay/">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/icon-64.png">
+<link rel="apple-touch-icon" href="assets/icon-256.png">
+<link rel="preload" as="image" href="assets/hero-kv.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "拼图益次元",
+  "alternateName": "Puzzle Bay",
+  "url": "https://luofeng-studio.com/puzzlebay/",
+  "image": "https://luofeng-studio.com/puzzlebay/assets/hero-kv.png",
+  "description": "一款低多边形积木拼装游戏：把积木拖进蓝图线框，一格一格搭起整座小岛。",
+  "genre": ["Puzzle", "Casual"],
+  "gamePlatform": ["Android"],
+  "playMode": "SinglePlayer",
+  "applicationCategory": "Game",
+  "operatingSystem": "Android",
+  "inLanguage": ["zh-CN", "en"],
+  "author": {
+    "@type": "Organization",
+    "name": "落饼枫林工作室",
+    "alternateName": "Fallen Maple Studio",
+    "url": "https://luofeng-studio.com/"
+  }
+}
+</script>
+<script>document.documentElement.classList.add('js');</script>
+<style>
+/* ============ 基础 ============ */
+:root{
+  --sky-1:#FFE6C4;--sky-2:#FFF7EA;--paper:#FFF9F0;--card:#FFFFFF;
+  --ink:#43301F;--body:#6B5544;--muted:#8C7864;--line:#F1E4D1;
+  --blue:#3F7FDE;--blue-d:#2C63B8;--coral:#E2604A;--coral-d:#C74A36;
+  --leaf:#7FA85C;--teal:#12A48F;--teal-d:#0B7E6E;--gold:#F2B33D;
+  --shadow:0 14px 34px rgba(140,92,42,.12);
+  --radius:22px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--paper);color:var(--body);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Hiragino Sans GB","Microsoft YaHei",system-ui,"Segoe UI",sans-serif;
+  line-height:1.7;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{color:var(--ink);margin:0;line-height:1.22;letter-spacing:-.01em}
+p{margin:0}
+.wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+.em{color:var(--coral)}
+.skip{position:absolute;left:-9999px;top:0;background:var(--ink);color:#fff;padding:10px 16px;border-radius:0 0 10px 0;z-index:99}
+.skip:focus{left:0}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:6px}
+
+/* ============ 按钮 ============ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  padding:14px 24px;border-radius:999px;border:0;cursor:pointer;
+  font:inherit;font-weight:800;font-size:16px;text-decoration:none;white-space:nowrap;
+  transition:transform .16s ease,box-shadow .16s ease,background .16s ease;
+}
+.btn svg{width:18px;height:18px;flex:none}
+.btn-tap{background:linear-gradient(180deg,#1AC4A9,#0FA48F);color:#fff;box-shadow:0 5px 0 #0A7A6B,0 14px 26px rgba(15,164,143,.26)}
+.btn-tap:hover{transform:translateY(-2px);box-shadow:0 7px 0 #0A7A6B,0 18px 30px rgba(15,164,143,.3)}
+.btn-tap:active{transform:translateY(2px);box-shadow:0 2px 0 #0A7A6B}
+.btn-ghost{background:#fff;color:var(--ink);border:2px solid var(--line);box-shadow:0 4px 0 #EBDCC5}
+.btn-ghost:hover{transform:translateY(-2px);box-shadow:0 6px 0 #EBDCC5}
+.btn-cream{background:#FFF6E4;color:#8A4A18;box-shadow:0 5px 0 #D8A96A}
+.btn-cream:hover{transform:translateY(-2px);box-shadow:0 7px 0 #D8A96A}
+.btn-sm{padding:10px 18px;font-size:14px}
+
+/* ============ 头部 ============ */
+.head{position:fixed;inset:0 0 auto;z-index:60;transition:background .2s ease,box-shadow .2s ease,backdrop-filter .2s ease}
+.head.scrolled{background:rgba(255,249,240,.9);backdrop-filter:blur(14px);box-shadow:0 4px 24px rgba(120,80,40,.08)}
+.head-in{max-width:1160px;margin:0 auto;height:74px;padding:0 22px;display:flex;align-items:center;gap:16px}
+.brand{display:flex;align-items:center;gap:11px;text-decoration:none;flex:none}
+.brand img{width:40px;height:40px;border-radius:12px;box-shadow:0 3px 0 rgba(120,80,40,.12)}
+.brand-txt{display:flex;flex-direction:column;line-height:1.1}
+.brand-txt b{font-size:18px;font-weight:900;color:var(--ink);letter-spacing:.02em}
+.brand-txt span{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.16em;text-transform:uppercase}
+.nav{margin-left:auto;display:flex;align-items:center;gap:26px}
+.nav a{position:relative;text-decoration:none;font-size:15px;font-weight:700;color:var(--body);padding:6px 0}
+.nav a::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--coral);border-radius:3px;transition:width .2s ease}
+.nav a:hover::after{width:100%}
+.head-tools{display:flex;align-items:center;gap:10px;flex:none}
+.lang{display:flex;padding:3px;border:1.5px solid var(--line);background:#fff;border-radius:999px}
+.lang button{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:800;color:var(--muted);padding:5px 10px;border-radius:999px;cursor:pointer;line-height:1.4}
+.lang button.on{background:var(--ink);color:#fff}
+.menu-btn{display:none;width:42px;height:42px;border-radius:12px;border:1.5px solid var(--line);background:#fff;cursor:pointer;padding:0;align-items:center;justify-content:center}
+.menu-btn span{display:block;width:18px;height:2px;background:var(--ink);border-radius:2px;position:relative}
+.menu-btn span::before,.menu-btn span::after{content:"";position:absolute;left:0;width:18px;height:2px;background:var(--ink);border-radius:2px}
+.menu-btn span::before{top:-6px}.menu-btn span::after{top:6px}
+.mobile-nav{display:none;position:fixed;left:14px;right:14px;top:82px;z-index:59;background:#fff;border:1.5px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:10px;flex-direction:column}
+.mobile-nav.open{display:flex}
+.mobile-nav a{padding:12px 14px;border-radius:12px;text-decoration:none;font-weight:700;color:var(--ink)}
+.mobile-nav a:hover{background:#FFF3E2}
+
+/* ============ 首屏 ============ */
+.hero{
+  position:relative;padding:112px 0 64px;overflow:hidden;
+  background:
+    radial-gradient(760px 420px at 84% 6%,#FFDCA6 0%,rgba(255,220,166,0) 62%),
+    radial-gradient(520px 320px at 6% 88%,#DFF0E2 0%,rgba(223,240,226,0) 70%),
+    linear-gradient(180deg,#FFE8C6 0%,#FFF4E3 58%,var(--paper) 100%);
+}
+.cloud{position:absolute;border-radius:999px;background:#fff;opacity:.72;filter:blur(.5px);pointer-events:none}
+.cloud::before,.cloud::after{content:"";position:absolute;background:#fff;border-radius:999px}
+.c1{width:130px;height:38px;left:4%;top:26%}
+.c1::before{width:62px;height:62px;left:20px;top:-26px}
+.c1::after{width:44px;height:44px;left:70px;top:-16px}
+.c2{width:180px;height:46px;right:2%;top:58%;opacity:.55}
+.c2::before{width:78px;height:78px;left:26px;top:-34px}
+.c2::after{width:56px;height:56px;left:96px;top:-22px}
+.hero-in{position:relative;display:grid;grid-template-columns:1.02fr .98fr;gap:44px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:9px;background:rgba(255,255,255,.78);border:1.5px solid #F3DDBB;border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:800;color:#8A5A2A;letter-spacing:.02em}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 3px rgba(226,96,74,.18)}
+.hero h1{font-size:clamp(46px,5.6vw,74px);font-weight:900;letter-spacing:-.03em;margin:20px 0 6px}
+.hero-en{font-size:14px;font-weight:800;letter-spacing:.34em;color:var(--muted);text-transform:uppercase;margin-bottom:18px}
+.hero-lead{font-size:clamp(16px,1.4vw,18.5px);color:#5C4735;max-width:32em;font-weight:600}
+.hero-sub{margin-top:12px;font-size:15px;color:var(--muted);max-width:34em}
+.hero-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:28px}
+.cta-link{display:inline-flex;align-items:center;gap:7px;text-decoration:none;font-weight:800;color:var(--blue-d);font-size:15px;padding:10px 4px;border-bottom:2px dashed rgba(44,99,184,.32)}
+.cta-link:hover{border-bottom-style:solid}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:#6F6A4A;background:#F4F6E9;border:1px solid #E3E8CF;border-radius:999px;padding:6px 11px}
+.chip svg{width:13px;height:13px;color:var(--leaf)}
+.hero-art{position:relative}
+.hero-art .frame{position:relative;border-radius:26px;background:#fff;padding:9px;box-shadow:0 30px 60px rgba(140,88,36,.24);transform:rotate(-1.6deg)}
+.hero-art img{width:100%;height:auto;border-radius:19px}
+.hero-tag{position:absolute;left:-14px;bottom:-18px;display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:10px 15px;box-shadow:0 12px 26px rgba(120,80,40,.16);transform:rotate(1.5deg)}
+.hero-tag b{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#EAF3FF;color:var(--blue-d);font-size:15px}
+.hero-tag span{font-size:12.5px;font-weight:800;color:var(--ink);line-height:1.35}
+.hero-tag small{display:block;color:var(--muted);font-weight:700;font-size:11px}
+.scroll-hint{display:inline-flex;align-items:center;gap:8px;margin-top:36px;font-size:12.5px;font-weight:800;color:#A08569;letter-spacing:.06em}
+.scroll-hint svg{width:16px;height:16px;animation:bob 1.8s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
+
+/* ============ 数据条 ============ */
+.stats{position:relative;margin-top:26px}
+.stats-in{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;background:#fff;border:1.5px solid var(--line);border-radius:24px;padding:26px 10px;box-shadow:var(--shadow)}
+.stat{text-align:center;padding:4px 10px;border-right:1px dashed #EEE0CB}
+.stat:last-child{border-right:0}
+.stat b{display:block;font-size:clamp(26px,3vw,34px);font-weight:900;color:var(--ink);letter-spacing:-.02em;line-height:1.1}
+.stat span{font-size:12.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
+
+/* ============ 通用区块 ============ */
+.sec{padding:82px 0}
+.sec-head{max-width:640px;margin:0 auto 40px;text-align:center}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;color:var(--coral);margin-bottom:12px}
+.kicker::before{content:"";width:22px;height:3px;border-radius:3px;background:var(--coral)}
+.sec-head h2{font-size:clamp(28px,3.4vw,40px);font-weight:900;letter-spacing:-.02em}
+.sec-head p{margin-top:12px;color:var(--muted);font-size:15.5px}
+
+/* ============ 玩法 ============ */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.step{background:#fff;border:1.5px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:0 8px 20px rgba(140,92,42,.07);transition:transform .2s ease,box-shadow .2s ease}
+.step:hover{transform:translateY(-4px);box-shadow:0 18px 34px rgba(140,92,42,.13)}
+.step-img{position:relative;aspect-ratio:16/9;background:#F4E8D6;overflow:hidden}
+.step-img img{width:100%;height:100%;object-fit:cover}
+.step-num{position:absolute;left:14px;top:14px;width:34px;height:34px;border-radius:11px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:900;font-size:15px;box-shadow:0 4px 0 rgba(0,0,0,.15)}
+.step-body{padding:20px 22px 24px}
+.step-body h3{font-size:19px;font-weight:900;margin-bottom:8px}
+.step-body p{font-size:14.5px;color:var(--muted);line-height:1.75}
+
+/* ============ 岛屿 ============ */
+.islands-band{background:linear-gradient(180deg,#FFF4E3,#FFF9F0)}
+.rail{display:flex;gap:20px;overflow-x:auto;padding:6px 4px 26px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.rail::-webkit-scrollbar{height:8px}
+.rail::-webkit-scrollbar-thumb{background:#EAD8BF;border-radius:99px}
+.rail::-webkit-scrollbar-track{background:transparent}
+.island-card{position:relative;flex:0 0 288px;scroll-snap-align:start;background:#fff;border:1.5px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 10px 24px rgba(140,92,42,.09);transition:transform .2s ease,box-shadow .2s ease}
+.island-card:hover{transform:translateY(-5px);box-shadow:0 20px 38px rgba(140,92,42,.15)}
+.island-card .cover{position:relative;aspect-ratio:4/3;overflow:hidden;background:#F4E8D6}
+.island-card .cover img{width:100%;height:100%;object-fit:cover;transition:transform .5s ease}
+.island-card:hover .cover img{transform:scale(1.04)}
+.island-card .pill{position:absolute;right:12px;bottom:12px;background:rgba(255,255,255,.92);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:900;color:var(--ink);box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.island-body{padding:16px 18px 20px}
+.island-body h3{font-size:19px;font-weight:900}
+.island-body p{font-size:13px;color:var(--muted);margin-top:3px}
+.istats{display:flex;gap:14px;margin-top:14px;padding-top:12px;border-top:1px dashed #EEE0CB}
+.istats span{display:flex;align-items:baseline;gap:3px;font-size:12px;color:var(--muted);font-weight:700}
+.istats b{font-size:16px;font-weight:900;color:var(--ink)}
+.istats i{font-style:normal}
+.ghost-card{border-style:dashed;background:rgba(255,255,255,.6);box-shadow:none}
+.ghost-card:hover{transform:none;box-shadow:none}
+.ghost-card .cover{display:grid;place-items:center;background:repeating-linear-gradient(45deg,#FFF3E0,#FFF3E0 12px,#FFEBD2 12px,#FFEBD2 24px)}
+.ghost-card .cover span{font-size:44px;font-weight:900;color:#D8BE9A}
+.rail-note{text-align:center;font-size:13px;color:var(--muted);margin-top:4px}
+
+/* ============ 创意工坊 ============ */
+.workshop{background:linear-gradient(180deg,#FFF9F0 0%,#FFEFD8 100%)}
+.ws-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+.ws-copy h2{font-size:clamp(27px,3.2vw,38px);font-weight:900;margin:8px 0 16px;letter-spacing:-.02em}
+.ws-copy>p{color:var(--muted);font-size:15.5px;max-width:34em}
+.ws-list{list-style:none;margin:24px 0 28px;padding:0;display:grid;gap:12px}
+.ws-list li{display:flex;gap:11px;align-items:flex-start;font-size:14.5px;font-weight:700;color:#5C4735}
+.ws-list b{flex:none;width:22px;height:22px;border-radius:7px;background:#E9F5E3;color:#4E7D31;display:grid;place-items:center;font-size:12px;margin-top:2px}
+.mock{background:#fff;border:1.5px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 26px 54px rgba(140,88,36,.18);transform:rotate(1.2deg)}
+.mock-bar{display:flex;align-items:center;gap:9px;padding:11px 15px;background:#FBF3E6;border-bottom:1px solid var(--line)}
+.mock-dots{display:flex;gap:5px}
+.mock-dots i{width:9px;height:9px;border-radius:50%;background:#E4D3BB}
+.mock-dots i:first-child{background:#E88E7C}
+.mock-dots i:nth-child(2){background:#F2C46A}
+.mock-dots i:nth-child(3){background:#9CC48A}
+.mock-title{font-size:12px;font-weight:800;color:#8A6B48;margin-left:4px}
+.mock-tag{margin-left:auto;font-size:10.5px;font-weight:800;color:#A89275;background:#F3E7D4;border-radius:999px;padding:3px 8px}
+.mock-canvas{position:relative;aspect-ratio:16/10;background:url("assets/cover-maple.jpg") center/cover}
+.mock-canvas::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,246,230,.12),rgba(70,45,20,.18))}
+.sel{position:absolute;left:34%;top:42%;width:26%;height:24%;border:2px dashed #4A90E2;border-radius:6px;box-shadow:0 0 0 2px rgba(255,255,255,.55)}
+.sel i{position:absolute;width:8px;height:8px;background:#fff;border:2px solid #4A90E2;border-radius:2px}
+.sel i:nth-child(1){left:-5px;top:-5px}.sel i:nth-child(2){right:-5px;top:-5px}
+.sel i:nth-child(3){left:-5px;bottom:-5px}.sel i:nth-child(4){right:-5px;bottom:-5px}
+.mock-tools{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.mock-tools span{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.94);box-shadow:0 3px 8px rgba(0,0,0,.12);display:grid;place-items:center;font-size:13px}
+.mock-foot{display:flex;align-items:center;gap:8px;padding:11px 14px;border-top:1px solid var(--line);background:#fff}
+.mock-chip{font-size:11.5px;font-weight:800;color:#8A6B48;background:#FBF3E6;border-radius:999px;padding:5px 10px}
+.mock-play{margin-left:auto;font-size:12px;font-weight:900;color:#fff;background:linear-gradient(180deg,#1AC4A9,#0FA48F);border-radius:999px;padding:7px 14px;box-shadow:0 3px 0 #0A7A6B}
+
+/* ============ FAQ ============ */
+.faq{max-width:820px;margin:0 auto}
+.faq details{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:0 20px;margin-bottom:12px;box-shadow:0 6px 16px rgba(140,92,42,.05)}
+.faq summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;padding:18px 0;font-weight:900;color:var(--ink);font-size:15.5px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";margin-left:auto;font-size:22px;font-weight:700;color:#C9B49A;transition:transform .2s ease;line-height:1}
+.faq details[open] summary::after{content:"−";color:var(--coral)}
+.faq details p{padding:0 0 20px;color:var(--muted);font-size:14.5px;line-height:1.8}
+
+/* ============ 下载 ============ */
+.dl-card{position:relative;overflow:hidden;background:linear-gradient(135deg,#2F63CF 0%,#3F86E8 62%,#57A6F2 100%);border-radius:30px;padding:52px 54px;color:#fff;box-shadow:0 30px 60px rgba(47,99,207,.28);display:flex;align-items:center;gap:32px;flex-wrap:wrap}
+.dl-card::before{content:"";position:absolute;width:420px;height:420px;right:-120px;top:-160px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.28),rgba(255,255,255,0) 68%)}
+.dl-card::after{content:"";position:absolute;width:260px;height:260px;left:-90px;bottom:-140px;border-radius:50%;background:radial-gradient(circle,rgba(255,215,150,.32),rgba(255,215,150,0) 70%)}
+.dl-copy{position:relative;max-width:560px}
+.dl-copy h2{color:#fff;font-size:clamp(26px,3vw,36px);font-weight:900;letter-spacing:-.02em}
+.dl-copy p{margin-top:10px;color:#DDEAFE;font-size:15px}
+.dl-copy small{display:block;margin-top:14px;color:#BBD3F6;font-size:12.5px;font-weight:700}
+.dl-action{position:relative;margin-left:auto;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.dl-platform{font-size:12px;font-weight:800;color:#CFE0FA;letter-spacing:.04em}
+
+/* ============ 页脚 ============ */
+.foot{background:#2E241C;color:#CBBBA7;padding:56px 0 24px;margin-top:78px}
+.foot-grid{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:32px}
+.foot-brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.foot-brand img{width:38px;height:38px;border-radius:11px}
+.foot-brand b{color:#fff;font-size:17px;font-weight:900}
+.foot-brand span{display:block;font-size:10.5px;letter-spacing:.2em;color:#9C8B77;text-transform:uppercase;font-weight:700}
+.foot-tag{font-size:13px;color:#9E8D79;max-width:24em;line-height:1.8}
+.foot h4{color:#fff;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 14px;font-weight:800}
+.foot ul{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.foot a{color:#B8A793;text-decoration:none;font-size:13.5px}
+.foot a:hover{color:#fff}
+.foot-btm{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:40px;padding-top:20px;border-top:1px solid rgba(255,255,255,.1);font-size:12px;color:#8B7A67}
+
+/* ============ 动效 ============ */
+.js .rv{opacity:0;transform:translateY(20px);transition:opacity .6s ease,transform .6s ease}
+.js .rv.in{opacity:1;transform:none}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--ink);color:#fff;font-size:13.5px;font-weight:700;padding:12px 20px;border-radius:999px;box-shadow:0 12px 30px rgba(0,0,0,.24);opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;z-index:80;max-width:88vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ============ 响应式 ============ */
+@media (max-width:1000px){
+  .nav{display:none}
+  .menu-btn{display:flex}
+  .head-cta{display:none}
+  .hero-in{grid-template-columns:1fr;gap:36px}
+  .hero{padding-top:104px}
+  .hero-art{max-width:640px}
+  .ws-grid{grid-template-columns:1fr;gap:34px}
+  .mock{max-width:620px;transform:none}
+  .foot-grid{grid-template-columns:1fr 1fr;gap:28px}
+}
+@media (max-width:760px){
+  .head-in{height:64px;gap:10px}
+  .brand img{width:34px;height:34px}
+  .brand-txt b{font-size:16px}
+  .head.scrolled{background:rgba(255,249,240,.96)}
+  .hero{padding:92px 0 44px}
+  .hero h1{font-size:clamp(40px,12vw,56px)}
+  .hero-cta{gap:10px}
+  .hero-cta .btn{flex:1 1 auto}
+  .hero-tag{left:auto;right:8px;bottom:-14px;padding:8px 12px}
+  .stats-in{grid-template-columns:1fr 1fr;padding:18px 8px;gap:4px}
+  .stat:nth-child(2){border-right:0}
+  .stat{padding:10px 6px}
+  .sec{padding:60px 0}
+  .steps{grid-template-columns:1fr}
+  .dl-card{padding:34px 24px;border-radius:24px}
+  .dl-action{margin-left:0;width:100%}
+  .dl-action .btn{width:100%}
+  .foot{padding:44px 0 20px}
+  .foot-grid{grid-template-columns:1fr 1fr}
+  .foot-brand{grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .js .rv{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">跳到主要内容</a>
+
+<!-- ============ 头部 ============ -->
+<header class="head" id="head">
+  <div class="head-in">
+    <a class="brand" href="./">
+      <img src="assets/icon-256.png" alt="拼图益次元图标">
+      <span class="brand-txt"><b>拼图益次元</b><span>Puzzle Bay</span></span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="#play" data-t="navPlay">玩法</a>
+      <a href="#islands" data-t="navIslands">岛屿</a>
+      <a href="#workshop" data-t="navWorkshop">创意工坊</a>
+      <a href="#faq" data-t="navFaq">常见问题</a>
+    </nav>
+    <div class="head-tools">
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="zh" class="on">中文</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+      <a class="btn btn-tap btn-sm head-cta" href="#" data-taptap data-t="ctaTapShort">TapTap 下载</a>
+      <button class="menu-btn" type="button" id="menuBtn" aria-expanded="false" aria-controls="mobileNav" aria-label="菜单"><span></span></button>
+    </div>
+  </div>
+</header>
+<div class="mobile-nav" id="mobileNav">
+  <a href="#play" data-t="navPlay">玩法</a>
+  <a href="#islands" data-t="navIslands">岛屿</a>
+  <a href="#workshop" data-t="navWorkshop">创意工坊</a>
+  <a href="#faq" data-t="navFaq">常见问题</a>
+  <a href="#download" data-t="navDownload">下载</a>
+</div>
+
+<main id="main">
+
+<!-- ============ 首屏 ============ -->
+<section class="hero">
+  <span class="cloud c1"></span>
+  <span class="cloud c2"></span>
+  <div class="hero-in wrap">
+    <div class="hero-copy">
+      <div class="eyebrow"><i></i><span data-t="eyebrow">落枫工作室 · 低多边形拼装解谜</span></div>
+      <h1 data-t="heroTitle">拼图<span class="em">益次元</span></h1>
+      <div class="hero-en" data-t="heroEn">Puzzle Bay</div>
+      <p class="hero-lead" data-t="heroLead">拖一块积木，靠近蓝图就会自动吸附。把散落的线框一格一格填满，让整座小岛重新亮起来。</p>
+      <p class="hero-sub" data-t="heroSub">五座风格各异的小岛，从枫叶谷到星穹圣城。没有倒计时，也没有体力条，只有“差最后一块”的那种手感。</p>
+      <div class="hero-cta">
+        <a class="btn btn-tap" href="#" data-taptap>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+          <span data-t="ctaTap">TapTap 下载</span>
+        </a>
+        <a class="btn btn-ghost" href="/workshop/puzzlebay/" data-t="ctaWorkshop">进入创意工坊</a>
+        <a class="cta-link" href="/" target="_blank" rel="noopener">
+          <span data-t="ctaStudio">落枫工作室官网</span>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+        </a>
+      </div>
+      <div class="chips">
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg><span data-t="chip1">单机可玩</span></span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg><span data-t="chip2">本地存档</span></span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg><span data-t="chip3">无强制内购</span></span>
+      </div>
+      <a class="scroll-hint" href="#play">
+        <span data-t="scrollHint">往下看怎么玩</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg>
+      </a>
+    </div>
+    <div class="hero-art">
+      <div class="frame"><img src="assets/hero-kv.png" width="1920" height="1080" alt="拼图益次元主视觉：低多边形小岛与积木建筑"></div>
+      <div class="hero-tag">
+        <b>★</b>
+        <span><span data-t="heroTagLevel">第 1 关 · 木屋</span><small data-t="heroBadge">v1.0.12 · 五座岛</small></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 数据条 ============ -->
+<section class="stats">
+  <div class="wrap">
+    <div class="stats-in rv">
+      <div class="stat"><b>5</b><span data-t="statIslands">座岛已开放</span></div>
+      <div class="stat"><b>56</b><span data-t="statBuildings">座建筑</span></div>
+      <div class="stat"><b>2,807</b><span data-t="statCells">格蓝图</span></div>
+      <div class="stat"><b>474</b><span data-t="statBlocks">块积木</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 玩法 ============ -->
+<section class="sec" id="play">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="kicker" data-t="playKicker">玩法</div>
+      <h2 data-t="secPlayTitle">三步，把一座岛拼回来</h2>
+      <p data-t="secPlayLead">核心只有一件事：把木托盘里的积木，放进蓝图缺的那一格。</p>
+    </div>
+    <div class="steps">
+      <article class="step rv">
+        <div class="step-img"><img src="assets/hub.png" width="1280" height="720" loading="lazy" alt="小岛上的蓝色木牌与待建蓝图"><span class="step-num">1</span></div>
+        <div class="step-body">
+          <h3 data-t="step1t">上岛，挑一块木牌</h3>
+          <p data-t="step1d">每座岛上立着 6 到 18 块蓝色木牌，每一块都是一座等着落成的建筑。</p>
+        </div>
+      </article>
+      <article class="step rv">
+        <div class="step-img"><img src="assets/level.png" width="1280" height="720" loading="lazy" alt="拖拽右侧托盘里的积木补全蓝色线框"><span class="step-num">2</span></div>
+        <div class="step-body">
+          <h3 data-t="step2t">拖积木，贴进蓝图</h3>
+          <p data-t="step2d">四块到一百九十一块不等。靠近蓝色线框会自动吸附，变绿就是能放下。</p>
+        </div>
+      </article>
+      <article class="step rv">
+        <div class="step-img"><img src="assets/chapters.png" width="1422" height="800" loading="lazy" alt="章节地图上的五座小岛"><span class="step-num">3</span></div>
+        <div class="step-body">
+          <h3 data-t="step3t">点亮它，整岛苏醒</h3>
+          <p data-t="step3d">房子会亮灯、冒烟、通水。集齐一座岛，才解锁下一座。</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 岛屿 ============ -->
+<section class="sec islands-band" id="islands">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="kicker" data-t="islandsKicker">岛屿</div>
+      <h2 data-t="secIslandsTitle">五座岛，等你拼完整</h2>
+      <p data-t="secIslandsLead">每章都是一座更大的岛：建筑更多、格数更多、积木也更多。</p>
+    </div>
+    <div class="rail rv">
+      <article class="island-card">
+        <div class="cover"><img src="assets/cover-maple.jpg" loading="lazy" alt="枫叶谷章节封面"><span class="pill"><b>6</b> <span data-t="unitLevels">关</span></span></div>
+        <div class="island-body">
+          <h3 data-zh="枫叶谷" data-en="Maple Vale">枫叶谷</h3>
+          <p data-zh="秋日落叶里的小营地" data-en="A little camp among autumn leaves">秋日落叶里的小营地</p>
+          <div class="istats">
+            <span><b>6</b><i data-t="unitBuildings">建筑</i></span>
+            <span><b>84</b><i data-t="unitCells">格</i></span>
+            <span><b>28</b><i data-t="unitBlocks">块</i></span>
+          </div>
+        </div>
+      </article>
+      <article class="island-card">
+        <div class="cover"><img src="assets/cover-harbor.jpg" loading="lazy" alt="潮汐港章节封面"><span class="pill"><b>8</b> <span data-t="unitLevels">关</span></span></div>
+        <div class="island-body">
+          <h3 data-zh="潮汐港" data-en="Tide Harbor">潮汐港</h3>
+          <p data-zh="风和海鸥的旧码头" data-en="An old pier of wind and gulls">风和海鸥的旧码头</p>
+          <div class="istats">
+            <span><b>8</b><i data-t="unitBuildings">建筑</i></span>
+            <span><b>221</b><i data-t="unitCells">格</i></span>
+            <span><b>43</b><i data-t="unitBlocks">块</i></span>
+          </div>
+        </div>
+      </article>
+      <article class="island-card">
+        <div class="cover"><img src="assets/cover-dune.jpg" loading="lazy" alt="赤沙古城章节封面"><span class="pill"><b>10</b> <span data-t="unitLevels">关</span></span></div>
+        <div class="island-body">
+          <h3 data-zh="赤沙古城" data-en="Red Dune">赤沙古城</h3>
+          <p data-zh="沙丘下的商队驿站" data-en="A caravan stop beneath the dunes">沙丘下的商队驿站</p>
+          <div class="istats">
+            <span><b>10</b><i data-t="unitBuildings">建筑</i></span>
+            <span><b>398</b><i data-t="unitCells">格</i></span>
+            <span><b>71</b><i data-t="unitBlocks">块</i></span>
+          </div>
+        </div>
+      </article>
+      <article class="island-card">
+        <div class="cover"><img src="assets/cover-forge.jpg" loading="lazy" alt="熔岩工坊章节封面"><span class="pill"><b>14</b> <span data-t="unitLevels">关</span></span></div>
+        <div class="island-body">
+          <h3 data-zh="熔岩工坊" data-en="Ember Forge">熔岩工坊</h3>
+          <p data-zh="火山口旁的锻造镇" data-en="A forge town beside the crater">火山口旁的锻造镇</p>
+          <div class="istats">
+            <span><b>14</b><i data-t="unitBuildings">建筑</i></span>
+            <span><b>812</b><i data-t="unitCells">格</i></span>
+            <span><b>141</b><i data-t="unitBlocks">块</i></span>
+          </div>
+        </div>
+      </article>
+      <article class="island-card">
+        <div class="cover"><img src="assets/cover-sanctum.jpg" loading="lazy" alt="星穹圣城章节封面"><span class="pill"><b>18</b> <span data-t="unitLevels">关</span></span></div>
+        <div class="island-body">
+          <h3 data-zh="星穹圣城" data-en="Starhaven">星穹圣城</h3>
+          <p data-zh="云海之上的白石之城" data-en="A white-stone city above the clouds">云海之上的白石之城</p>
+          <div class="istats">
+            <span><b>18</b><i data-t="unitBuildings">建筑</i></span>
+            <span><b>1,292</b><i data-t="unitCells">格</i></span>
+            <span><b>191</b><i data-t="unitBlocks">块</i></span>
+          </div>
+        </div>
+      </article>
+      <article class="island-card ghost-card">
+        <div class="cover"><span>?</span></div>
+        <div class="island-body">
+          <h3 data-zh="下一座岛" data-en="Next island">下一座岛</h3>
+          <p data-zh="施工中，敬请期待" data-en="Under construction">施工中，敬请期待</p>
+        </div>
+      </article>
+    </div>
+    <p class="rail-note" data-t="islandNote">当前版本开放前五章，后续章节正在搭。</p>
+  </div>
+</section>
+
+<!-- ============ 创意工坊 ============ -->
+<section class="sec workshop" id="workshop">
+  <div class="wrap ws-grid">
+    <div class="ws-copy rv">
+      <div class="kicker" data-t="secWorkshopKicker">创意工坊</div>
+      <h2 data-t="secWorkshopTitle">不满意我们搭的岛？那就自己造一座</h2>
+      <p data-t="secWorkshopLead">在工坊里像搭积木一样摆地形、放建筑、调天色，做完直接试玩。满意的作品可以投稿，通过审核后会出现在官方推荐里。</p>
+      <ul class="ws-list">
+        <li><b>1</b><span data-t="w1">拖拽式编辑，浏览器打开就能开工</span></li>
+        <li><b>2</b><span data-t="w2">一键试玩，手感和判定当场验证</span></li>
+        <li><b>3</b><span data-t="w3">投稿进审，优秀作品进官方推荐</span></li>
+      </ul>
+      <a class="btn btn-ghost" href="/workshop/puzzlebay/" data-t="ctaWorkshop2">打开创意工坊</a>
+    </div>
+    <div class="mock rv" role="img" id="mockShot" aria-label="创意工坊界面示意">
+      <div class="mock-bar">
+        <div class="mock-dots"><i></i><i></i><i></i></div>
+        <span class="mock-title" data-t="mockTitle">我的岛 · 未命名</span>
+        <span class="mock-tag" data-t="mockTag">界面示意</span>
+      </div>
+      <div class="mock-canvas">
+        <div class="mock-tools"><span>＋</span><span>◇</span><span>☀</span></div>
+        <div class="sel"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="mock-foot">
+        <span class="mock-chip" data-t="mockChipEdit">编辑</span>
+        <span class="mock-chip" data-t="mockMeta">6 关 · 84 格 · 28 块</span>
+        <span class="mock-play" data-t="mockPlay">试玩</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="sec" id="faq">
+  <div class="wrap">
+    <div class="sec-head rv">
+      <div class="kicker" data-t="faqKicker">FAQ</div>
+      <h2 data-t="secFaqTitle">常见问题</h2>
+    </div>
+    <div class="faq rv">
+      <details>
+        <summary data-t="faq1q">需要联网才能玩吗？</summary>
+        <p data-t="faq1a">游戏本体离线可玩，进度存在本机。只有创意工坊投稿需要联网。</p>
+      </details>
+      <details>
+        <summary data-t="faq2q">有体力限制或强制内购吗？</summary>
+        <p data-t="faq2a">没有体力条，也不做强制内购。部分渠道版本会提供可选广告，用来换提示次数。</p>
+      </details>
+      <details>
+        <summary data-t="faq3q">现在能在哪些平台玩到？</summary>
+        <p data-t="faq3a">安卓版通过 TapTap 分发；抖音、微信小游戏版本在筹备中；iOS 暂未上线。</p>
+      </details>
+      <details>
+        <summary data-t="faq4q">换设备后进度还在吗？</summary>
+        <p data-t="faq4a">进度保存在当前设备本地，暂不支持跨设备同步。清理浏览器数据或卸载应用会清空进度。</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 下载 ============ -->
+<section class="sec" id="download">
+  <div class="wrap">
+    <div class="dl-card rv">
+      <div class="dl-copy">
+        <h2 data-t="dlTitle">现在就去搭第一座房子</h2>
+        <p data-t="dlLead">在 TapTap 搜索「拼图益次元」，或者直接点下面的按钮。</p>
+        <small data-t="dlNote">安卓 · v1.0.12 · 商店页上线后此按钮直达</small>
+      </div>
+      <div class="dl-action">
+        <a class="btn btn-cream" href="#" data-taptap>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+          <span data-t="dlBtn">去 TapTap 下载</span>
+        </a>
+        <span class="dl-platform" data-t="dlPlatform">TapTap（Android）</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============ 页脚 ============ -->
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <div class="foot-brand">
+          <img src="assets/icon-256.png" alt="">
+          <div><b>落饼枫林工作室</b><span>Fallen Maple Studio</span></div>
+        </div>
+        <p class="foot-tag" data-t="footTag">一个做小游戏的小工作室。慢慢做，做扎实。</p>
+      </div>
+      <div>
+        <h4 data-t="footGame">游戏</h4>
+        <ul>
+          <li><a href="#play" data-t="navPlay">玩法</a></li>
+          <li><a href="#islands" data-t="navIslands">岛屿</a></li>
+          <li><a href="#workshop" data-t="navWorkshop">创意工坊</a></li>
+          <li><a href="#download" data-t="navDownload">下载</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 data-t="footStudio">工作室</h4>
+        <ul>
+          <li><a href="/" data-t="footHome">工作室官网</a></li>
+          <li><a href="/portfolio/portfolio.html" data-t="footWorks">作品集</a></li>
+          <li><a href="/workshop/puzzlebay/" data-t="footWorkshop">创意工坊</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 data-t="footSupport">支持</h4>
+        <ul>
+          <li><a href="/policy/拼图益次元隐私政策-261219.html" data-t="footPrivacy">隐私政策</a></li>
+          <li><a href="mailto:contact@luofeng-studio.com" data-t="footContact">联系我们</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-btm">
+      <span data-t="copyright">© 2026 落饼枫林工作室 Fallen Maple Studio</span>
+      <span>Puzzle Bay · v1.0.12</span>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =====================================================================
+   站点配置
+   ---------------------------------------------------------------------
+   TODO：TapTap 商店页上线后，把下面的空字符串换成商店链接，例如：
+   const TAPTAP_URL = "https://www.taptap.cn/app/xxxxxx";
+   留空时按钮不会跳转，只弹一句提示，不会出现死链。
+   ===================================================================== */
+const TAPTAP_URL = "";
+
+const T = {
+  zh: {
+    skip: "跳到主要内容",
+    brandName: "拼图益次元",
+    navPlay: "玩法", navIslands: "岛屿", navWorkshop: "创意工坊", navFaq: "常见问题", navDownload: "下载",
+    ctaTapShort: "TapTap 下载",
+    ctaTap: "TapTap 下载", ctaWorkshop: "进入创意工坊", ctaStudio: "落枫工作室官网", ctaWorkshop2: "打开创意工坊",
+    eyebrow: "落枫工作室 · 低多边形拼装解谜",
+    heroTitle: '拼图<span class="em">益次元</span>',
+    heroEn: "Puzzle Bay",
+    heroLead: "拖一块积木，靠近蓝图就会自动吸附。把散落的线框一格一格填满，让整座小岛重新亮起来。",
+    heroSub: "五座风格各异的小岛，从枫叶谷到星穹圣城。没有倒计时，也没有体力条，只有“差最后一块”的那种手感。",
+    chip1: "单机可玩", chip2: "本地存档", chip3: "无强制内购",
+    heroTagLevel: "第 1 关 · 木屋", heroBadge: "v1.0.12 · 五座岛",
+    scrollHint: "往下看怎么玩",
+    statIslands: "座岛已开放", statBuildings: "座建筑", statCells: "格蓝图", statBlocks: "块积木",
+    playKicker: "玩法",
+    secPlayTitle: "三步，把一座岛拼回来",
+    secPlayLead: "核心只有一件事：把木托盘里的积木，放进蓝图缺的那一格。",
+    step1t: "上岛，挑一块木牌",
+    step1d: "每座岛上立着 6 到 18 块蓝色木牌，每一块都是一座等着落成的建筑。",
+    step2t: "拖积木，贴进蓝图",
+    step2d: "四块到一百九十一块不等。靠近蓝色线框会自动吸附，变绿就是能放下。",
+    step3t: "点亮它，整岛苏醒",
+    step3d: "房子会亮灯、冒烟、通水。集齐一座岛，才解锁下一座。",
+    islandsKicker: "岛屿",
+    secIslandsTitle: "五座岛，等你拼完整",
+    secIslandsLead: "每章都是一座更大的岛：建筑更多、格数更多、积木也更多。",
+    unitBuildings: "建筑", unitCells: "格", unitBlocks: "块", unitLevels: "关",
+    islandNote: "当前版本开放前五章，后续章节正在搭。",
+    secWorkshopKicker: "创意工坊",
+    secWorkshopTitle: "不满意我们搭的岛？那就自己造一座",
+    secWorkshopLead: "在工坊里像搭积木一样摆地形、放建筑、调天色，做完直接试玩。满意的作品可以投稿，通过审核后会出现在官方推荐里。",
+    w1: "拖拽式编辑，浏览器打开就能开工",
+    w2: "一键试玩，手感和判定当场验证",
+    w3: "投稿进审，优秀作品进官方推荐",
+    mockTitle: "我的岛 · 未命名", mockMeta: "6 关 · 84 格 · 28 块", mockChipEdit: "编辑", mockPlay: "试玩", mockTag: "界面示意", mockAlt: "创意工坊界面示意",
+    faqKicker: "常见问题",
+    secFaqTitle: "常见问题",
+    faq1q: "需要联网才能玩吗？",
+    faq1a: "游戏本体离线可玩，进度存在本机。只有创意工坊投稿需要联网。",
+    faq2q: "有体力限制或强制内购吗？",
+    faq2a: "没有体力条，也不做强制内购。部分渠道版本会提供可选广告，用来换提示次数。",
+    faq3q: "现在能在哪些平台玩到？",
+    faq3a: "安卓版通过 TapTap 分发；抖音、微信小游戏版本在筹备中；iOS 暂未上线。",
+    faq4q: "换设备后进度还在吗？",
+    faq4a: "进度保存在当前设备本地，暂不支持跨设备同步。清理浏览器数据或卸载应用会清空进度。",
+    dlTitle: "现在就去搭第一座房子",
+    dlLead: "在 TapTap 搜索「拼图益次元」，或者直接点下面的按钮。",
+    dlNote: "安卓 · v1.0.12 · 商店页上线后此按钮直达",
+    dlBtn: "去 TapTap 下载",
+    dlPlatform: "TapTap（Android）",
+    footTag: "一个做小游戏的小工作室。慢慢做，做扎实。",
+    footGame: "游戏", footStudio: "工作室", footSupport: "支持",
+    footHome: "工作室官网", footWorks: "作品集", footPrivacy: "隐私政策", footContact: "联系我们", footWorkshop: "创意工坊",
+    copyright: "© 2026 落饼枫林工作室 Fallen Maple Studio",
+    toastTap: "TapTap 商店页正在上线，稍后再来看看。",
+    metaTitle: "拼图益次元 Puzzle Bay · 拖积木，把蓝图搭成一座岛",
+    metaDesc: "《拼图益次元》是一款低多边形积木拼装游戏：把积木拖进蓝图线框，一格一格搭起整座小岛。五座岛、56 座建筑，单机可玩。"
+  },
+  en: {
+    skip: "Skip to content",
+    brandName: "Puzzle Bay",
+    navPlay: "Gameplay", navIslands: "Islands", navWorkshop: "Workshop", navFaq: "FAQ", navDownload: "Download",
+    ctaTapShort: "Get it on TapTap",
+    ctaTap: "Download on TapTap", ctaWorkshop: "Open the Workshop", ctaStudio: "Studio website", ctaWorkshop2: "Open the Workshop",
+    eyebrow: "Fallen Maple Studio · Low-poly block puzzle",
+    heroTitle: 'Puzzle <span class="em">Bay</span>',
+    heroEn: "拼图益次元",
+    heroLead: "Drag a block near the blueprint and it snaps into place. Fill the empty cells one by one until the whole island lights up again.",
+    heroSub: "Five islands, from Maple Vale to Starhaven. No timers, no energy bars — just the feeling of placing the very last block.",
+    chip1: "Offline play", chip2: "Local save", chip3: "No forced IAP",
+    heroTagLevel: "Level 1 · Cabin", heroBadge: "v1.0.12 · Five islands",
+    scrollHint: "See how it plays",
+    statIslands: "islands open", statBuildings: "buildings", statCells: "blueprint cells", statBlocks: "blocks",
+    playKicker: "Gameplay",
+    secPlayTitle: "Three steps to rebuild an island",
+    secPlayLead: "There is only one core action: put the block from the tray into the missing cell.",
+    step1t: "Pick a signpost",
+    step1d: "Every island has 6 to 18 blue signposts. Each one is a building waiting to be finished.",
+    step2t: "Drag it into the blueprint",
+    step2d: "From 4 to 191 blocks. Move close to the wireframe and it snaps; green means it fits.",
+    step3t: "Light it up",
+    step3d: "Houses light up, chimneys smoke, water starts running. Finish an island to unlock the next.",
+    islandsKicker: "Islands",
+    secIslandsTitle: "Five islands, waiting to be finished",
+    secIslandsLead: "Each chapter is a bigger island: more buildings, more cells, more blocks.",
+    unitBuildings: "buildings", unitCells: "cells", unitBlocks: "blocks", unitLevels: "levels",
+    islandNote: "The first five chapters are open. More are being built.",
+    secWorkshopKicker: "Workshop",
+    secWorkshopTitle: "Think you can build a better island?",
+    secWorkshopLead: "Shape the terrain, place buildings, change the sky, then play it right away. Submit your favourite and it may show up in the official picks.",
+    w1: "Drag-and-drop editing, right in the browser",
+    w2: "One-click playtest to check the feel",
+    w3: "Submit for review, get featured",
+    mockTitle: "My island · Untitled", mockMeta: "6 levels · 84 cells · 28 blocks", mockChipEdit: "Edit", mockPlay: "Play", mockTag: "UI preview", mockAlt: "Preview of the workshop editor",
+    faqKicker: "FAQ",
+    secFaqTitle: "Frequently asked",
+    faq1q: "Do I need an internet connection?",
+    faq1a: "The game is fully playable offline and saves locally. Only workshop submissions need a connection.",
+    faq2q: "Any energy limits or forced purchases?",
+    faq2a: "No energy bar and no forced purchases. Some builds offer optional ads in exchange for hints.",
+    faq3q: "Where can I play it?",
+    faq3a: "The Android build is on TapTap. Douyin and WeChat mini-game versions are in progress; iOS is not available yet.",
+    faq4q: "Does my progress follow me?",
+    faq4a: "Progress is stored on the current device only. Clearing browser data or uninstalling the app will erase it.",
+    dlTitle: "Go build your first house",
+    dlLead: "Search “Puzzle Bay” on TapTap, or just hit the button.",
+    dlNote: "Android · v1.0.12 · direct link once the store page is live",
+    dlBtn: "Download on TapTap",
+    dlPlatform: "TapTap (Android)",
+    footTag: "A small studio making small games. Slowly, and properly.",
+    footGame: "Game", footStudio: "Studio", footSupport: "Support",
+    footHome: "Studio website", footWorks: "Portfolio", footPrivacy: "Privacy policy", footContact: "Contact", footWorkshop: "Workshop",
+    copyright: "© 2026 Fallen Maple Studio",
+    toastTap: "The TapTap store page is going live soon. Check back in a few days.",
+    metaTitle: "Puzzle Bay — Drag the blocks, build the island",
+    metaDesc: "Puzzle Bay is a low-poly block puzzle game. Drag blocks into the blueprint frame, snap them in place, and rebuild every building on the island. Five islands, 56 buildings, playable offline."
+  }
+};
+
+/* ---------- 语言 ---------- */
+const metaDesc = document.querySelector('meta[name="description"]');
+const ogTitle = document.querySelector('meta[property="og:title"]');
+const ogDesc = document.querySelector('meta[property="og:description"]');
+let lang = "zh";
+try {
+  const saved = localStorage.getItem("pb-lang");
+  lang = saved || ((navigator.language || "zh").toLowerCase().indexOf("zh") === 0 ? "zh" : "en");
+} catch (e) {
+  lang = ((navigator.language || "zh").toLowerCase().indexOf("zh") === 0) ? "zh" : "en";
+}
+
+function applyLang(next) {
+  lang = next;
+  const dict = T[lang];
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  document.querySelectorAll("[data-t]").forEach(function (el) {
+    const v = dict[el.dataset.t];
+    if (typeof v === "string") el.innerHTML = v;
+  });
+  document.querySelectorAll("[data-zh]").forEach(function (el) {
+    el.textContent = lang === "zh" ? el.dataset.zh : el.dataset.en;
+  });
+  document.title = dict.metaTitle;
+  if (metaDesc) metaDesc.setAttribute("content", dict.metaDesc);
+  if (ogTitle) ogTitle.setAttribute("content", dict.metaTitle);
+  if (ogDesc) ogDesc.setAttribute("content", dict.metaDesc);
+  const mockShot = document.getElementById("mockShot");
+  if (mockShot) mockShot.setAttribute("aria-label", dict.mockAlt);
+  document.querySelectorAll(".lang button").forEach(function (b) {
+    const on = b.dataset.lang === lang;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  try { localStorage.setItem("pb-lang", lang); } catch (e) {}
+}
+
+document.querySelectorAll(".lang button").forEach(function (btn) {
+  btn.addEventListener("click", function () { applyLang(btn.dataset.lang); });
+});
+
+/* ---------- 提示条 ---------- */
+const toast = document.getElementById("toast");
+let toastTimer = 0;
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { toast.classList.remove("show"); }, 2800);
+}
+
+/* ---------- TapTap 按钮 ---------- */
+document.querySelectorAll("[data-taptap]").forEach(function (a) {
+  if (TAPTAP_URL) {
+    a.href = TAPTAP_URL;
+    a.target = "_blank";
+    a.rel = "noopener";
+  } else {
+    a.setAttribute("aria-disabled", "true");
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      showToast(T[lang].toastTap);
+    });
+  }
+});
+
+/* ---------- 头部滚动 ---------- */
+const head = document.getElementById("head");
+function onScroll() { head.classList.toggle("scrolled", window.scrollY > 12); }
+onScroll();
+window.addEventListener("scroll", onScroll, { passive: true });
+
+/* ---------- 移动端菜单 ---------- */
+const menuBtn = document.getElementById("menuBtn");
+const mobileNav = document.getElementById("mobileNav");
+menuBtn.addEventListener("click", function () {
+  const open = mobileNav.classList.toggle("open");
+  menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+});
+mobileNav.querySelectorAll("a").forEach(function (a) {
+  a.addEventListener("click", function () {
+    mobileNav.classList.remove("open");
+    menuBtn.setAttribute("aria-expanded", "false");
+  });
+});
+
+/* ---------- 滚动入场 ---------- */
+if ("IntersectionObserver" in window) {
+  const io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("in");
+        io.unobserve(entry.target);
+      }
+    });
+  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+  document.querySelectorAll(".rv").forEach(function (el) { io.observe(el); });
+} else {
+  document.querySelectorAll(".rv").forEach(function (el) { el.classList.add("in"); });
+}
+
+/* ---------- 启动 ---------- */
+applyLang(lang);
+</script>
+</body>
+</html>
