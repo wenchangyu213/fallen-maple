@@ -4,8 +4,16 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>拼图益次元 · 创意工坊</title>
-  <script type="module" crossorigin src="./assets/index-f5SWbKKx.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BHowG6w7.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/": "https://cdn.jsdelivr.net/npm/three@0.170.0/"
+  }
+}
+</script>
+  <script type="module" crossorigin src="./assets/index-ChW1AlVM.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BjzVr0Op.css">
 </head>
 <body>
 <div id="boot" class="boot">
@@ -20,6 +28,7 @@
     <div class="tabs">
       <button class="tab on" data-pane="edit">编辑</button>
       <button class="tab" data-pane="play">试玩</button>
+      <button class="tab" data-pane="map">地图</button>
       <button class="tab" data-pane="dsl">DSL</button>
       <button class="tab" data-pane="check">校验</button>
       <button class="tab" data-pane="mine">我的投稿</button>
@@ -32,26 +41,37 @@
 
   <main class="body">
     <aside class="side">
-      <div class="field">
-        <label>章节</label>
-        <select id="selChapter"></select>
+      <div class="field keep">
+        <div class="seg" id="chTabs">
+          <button class="seg-btn on" data-grp="official">官方章节</button>
+          <button class="seg-btn" data-grp="mine">我的章节</button>
+        </div>
       </div>
-      <div class="field">
+      <div class="field keep">
+        <label>章节</label>
+        <div class="field row tight">
+          <select id="selChapter"></select>
+          <button class="btn sm" id="btnNewChapter" title="新建一个自己的空白章节">＋ 空白章</button>
+        </div>
+      </div>
+      <div class="field keep">
         <label>章节名<span class="val" id="chNameTag"></span></label>
         <input id="inpChapter" type="text" maxlength="24" placeholder="给这一章起个名字" />
       </div>
-      <div class="field">
+      <div class="field keep">
         <label>关卡</label>
-        <select id="selLevel"></select>
-      </div>
-      <div class="field row">
-        <button class="btn sm" id="btnNewLevel">新建空白关</button>
-        <button class="btn sm" id="btnNewChapter">新建空白章</button>
-        <button class="btn sm ghost" id="btnClone">复制本关</button>
+        <div class="field row tight">
+          <select id="selLevel"></select>
+          <button class="btn sm" id="btnNewLevel" title="在当前章节里新建一个空白关卡">＋ 空白关</button>
+        </div>
+        <div class="lv-src" id="lvSrc" hidden>
+          <span>本关显示的是<b>本地草稿</b>，和仓库里的数据不一样</span>
+          <button class="btn sm ghost" id="btnDropDraft" title="丢掉这一关的本地草稿，回到磁盘上的样子">对齐磁盘</button>
+        </div>
       </div>
       <div class="field">
         <label>工作层 Y<span class="val" id="valY">0</span></label>
-        <input type="range" id="rngY" min="0" max="8" step="1" value="0" />
+        <input type="range" id="rngY" min="0" max="16" step="1" value="0" />
       </div>
       <div class="field">
         <label>积木颜色</label>
@@ -62,7 +82,19 @@
         <div class="specs" id="specs"></div>
       </div>
       <div class="field row">
+        <button class="btn sm" id="btnRotate" title="把选中的这一块整体转 90°（快捷键 R）">旋转 90°</button>
+        <button class="btn sm" id="btnFlip" title="把选中的这一块绕镜头右方向翻 90°（快捷键 F）">翻转</button>
+      </div>
+      <div class="sel-tip" id="selTip">点一下场景里的格子，选中它所属的那一整块</div>
+      <div class="field row">
+        <button class="btn sm ghost" id="btnSplit" title="按 6 邻接把这一块拆成若干独立小块">拆散这块</button>
+        <button class="btn sm ghost" id="btnMerge" title="Shift+点多块后，把它们并成一组">合成一块</button>
+      </div>
+      <div class="field row">
+        <button class="btn sm" id="btnErase">橡皮：关</button>
         <button class="btn sm" id="btnFill">填充层</button>
+      </div>
+      <div class="field row">
         <button class="btn sm ghost" id="btnClearLayer">清空层</button>
         <button class="btn sm ghost" id="btnClearAll">清空全部</button>
       </div>
@@ -81,14 +113,22 @@
         <button class="btn sm" id="btnSubmitLevel">投稿本关</button>
         <button class="btn sm ghost" id="btnSubmitChapter">投稿整章</button>
       </div>
+      <div class="field row">
+        <button class="btn sm" id="btnSaveToData" hidden title="官方章节：把整章直接写回仓库里的 data/chapters/<id>.json（只在本地开发服务器下出现）">落地到数据文件</button>
+      </div>
     </aside>
 
     <section class="stage">
       <canvas id="cv"></canvas>
+      <canvas id="mapCv" hidden></canvas>
       <div class="hud" id="hud"></div>
-      <div class="hint" id="hint">左键放置 · Shift/右键拖动旋转 · 滚轮缩放 · Shift+左键删除</div>
+      <div class="mob-tip" id="mobTip" hidden>手机适合试玩和投稿，编辑建议用电脑</div>
+      <div class="hint" id="hint">点顶面/双击叠层 · 点侧面选中 · 拖块搬家 · 空白处拖动转视角 · 中键/双指平移 · 滚轮缩放 · 右键删格</div>
+      <div class="hint" id="mapHint" hidden>拖地块摆位置 · 拖装饰挪位置 · 空白处拖动转视角 · 滚轮缩放 · R 旋转 · Delete 删除</div>
       <div class="playbar" id="playBar" hidden>
         <span id="playStat">已放 0/0 格</span>
+        <button class="btn sm" id="playRotate">旋转 90°</button>
+        <button class="btn sm" id="playFlip">翻转</button>
         <button class="btn sm" id="playUndo">撤销一步</button>
         <button class="btn sm ghost" id="playExit">退出试玩</button>
       </div>
@@ -99,12 +139,18 @@
         <h3>本关概况</h3>
         <dl class="kv" id="kvEdit"></dl>
         <h3>操作</h3>
-        <p class="tip">选颜色和格子形状，然后在场景里点网格放置。官方关卡原本怎么分块，改完还怎么分；你新加的格子会各自成为独立一块。</p>
+        <p class="tip">选颜色和格子形状，左键在网格上落一格（落之前有虚影预览，放不了会标红）。<b>点方块朝上的面（含楔形斜顶）= 直接在它上面叠一层</b>（工作层自动跟上去）；点不准面就<b>双击这一块</b>，也是叠一层；要往完全空着的层搭，再用下面的「上一层」。<b>点一下已有的格子侧面 = 选中它所属的整块</b>，再点「旋转 90°」「翻转」可以把这一块整体摆正；<b>Shift+点</b>可以加选多块，然后「合成一块」，或者「拆散这块」按贴面的连通关系把它拆开；<b>按住已放下的格子拖动 = 把这一整块挪到别处</b>（整块跟着走，压到别的块或出界会标红、松手弹回）。空格子上左键拖动就是转视角。官方关卡原本怎么分块，改完还怎么分；你新加的格子会各自成为独立一块。</p>
         <div class="field row">
           <button class="btn sm" id="btnRecut">刷新统计</button>
           <button class="btn sm ghost" id="btnUndo">撤销</button>
+          <button class="btn sm ghost" id="btnReset" title="把这一关恢复成官方最初的样子">恢复默认</button>
         </div>
         <h3>层分布</h3>
+        <div class="field row">
+          <button class="btn sm ghost" id="btnYDown" title="降一层（PageDown）">↓ 下一层</button>
+          <span class="tip" style="margin:0">工作层 <b>Y = <span id="valY2">0</span></b></span>
+          <button class="btn sm ghost" id="btnYUp" title="升一层（PageUp）">上一层 ↑</button>
+        </div>
         <div class="layers" id="layerList"></div>
       </div>
 
@@ -112,6 +158,84 @@
         <h3>试玩</h3>
         <p class="tip">先点一块积木，再点场景里要落的那一格——系统会自己找合适的朝向吸附。全部放完才算通过，投稿前必须完整过一遍。</p>
         <div class="pieces" id="playList"></div>
+      </div>
+
+      <div class="pane-body" data-pane="map" hidden>
+        <h3>小岛地图</h3>
+        <p class="tip">这一页编辑的是<b>整章</b>：每关的地块摆在岛的哪个位置、岛上放什么装饰。改动会跟着「投稿整章」一起交上去。拖动地块/装饰可挪位置，空白处拖动转视角。</p>
+        <div class="field row">
+          <button class="btn sm" id="btnMapFrame">看全岛</button>
+          <button class="btn sm ghost" id="btnMapUndo">撤销</button>
+          <button class="btn sm ghost" id="btnMapSave">保存草稿</button>
+        </div>
+
+        <h3>关卡地块 <span class="val" id="mapLvTag">0</span></h3>
+        <div class="field row">
+          <button class="btn sm ghost" id="btnMapCircle" title="把没摆过的关卡按圆周摆一圈">圆周排布</button>
+          <select id="selImportCh" title="从你自建的其它章节里拿关卡过来"></select>
+        </div>
+        <div class="layers" id="mapLvList"></div>
+        <div id="mapPadProps" hidden>
+          <div class="field">
+            <label>地基高度 Y <span class="val" id="mapPadYV">0</span></label>
+            <input type="range" id="mapPadY" min="-2" max="8" step="0.5" value="0" />
+          </div>
+          <p class="tip" style="margin-top:0">抬高/压低整关的地基：水上码头用负值，高台用正值。每关自己的格子仍然从 y=0 起算，不受影响。</p>
+        </div>
+
+        <h3>装饰物 <span class="val" id="mapDecTag">0</span></h3>
+        <div class="field row">
+          <select id="selDecorKind"></select>
+          <button class="btn sm" id="btnMapPlaceDecor" title="点一下按钮，再在小岛上点一下">放置</button>
+        </div>
+        <div class="field row">
+          <button class="btn sm ghost" id="btnMapAutoDecor">自动布景</button>
+          <button class="btn sm ghost" id="btnMapClearDecor">清空装饰</button>
+        </div>
+        <div id="mapDecProps" hidden>
+          <h3>选中的装饰</h3>
+          <div class="field">
+            <label>朝向 <span class="val" id="mapDecRotV">0°</span></label>
+            <input type="range" id="mapDecRot" min="0" max="345" step="15" value="0" />
+          </div>
+          <div class="field">
+            <label>大小 <span class="val" id="mapDecScaleV">1.0×</span></label>
+            <input type="range" id="mapDecScale" min="40" max="300" step="10" value="100" />
+          </div>
+          <div class="field row">
+            <label style="flex:1">颜色</label>
+            <input type="color" id="mapDecColor" value="#8fbf6a" />
+            <button class="btn sm ghost" id="btnMapDecColorClear" title="用这个装饰种类的默认配色">默认色</button>
+          </div>
+          <div class="field row">
+            <button class="btn sm ghost" id="btnMapDecDel">删除这个装饰</button>
+          </div>
+        </div>
+
+        <h3>岛与主题</h3>
+        <div id="mapTheme" class="theme-grid"></div>
+
+        <h3>装饰物总览 <span class="val" id="mapDecCount">0</span></h3>
+        <p class="tip">点条目直接选中那一个；场景里被建筑挡住的时候用这个更省事。</p>
+        <div class="layers" id="mapDecList"></div>
+
+        <h3>我做的装饰 <span class="val" id="mapMyDecCount">0</span></h3>
+        <p class="tip">把下面这段模板复制给豆包 / DeepSeek / ChatGPT，让它按格式输出一段 JSON，再贴回来「校验并加入」。审核通过前只有你自己能用；采纳后会进公共装饰库，随版本更新给所有玩家。</p>
+        <div class="field row">
+          <button class="btn sm" id="btnDecorPrompt">复制提示词模板</button>
+          <button class="btn sm ghost" id="btnDecorCheck">校验并加入</button>
+        </div>
+        <textarea id="taDecorSpec" class="decor-spec" spellcheck="false" placeholder="把 AI 输出的 JSON 贴在这里，例如 {&quot;name&quot;:&quot;沙滩伞&quot;,&quot;parts&quot;:[...]}"></textarea>
+        <div class="msg" id="decorMsg"></div>
+        <div class="layers" id="myDecorList"></div>
+        <div class="field row" style="margin-top:6px">
+          <button class="btn sm ghost" id="btnChapterDecors">看本章用到的自制装饰</button>
+        </div>
+        <div class="mut" id="chapterDecorsOut" style="font-size:11px;line-height:1.5"></div>
+
+        <h3>检查</h3>
+        <div class="field row"><button class="btn sm" id="btnMapCheck">检查岛布局</button></div>
+        <div id="mapCheckOut"></div>
       </div>
 
       <div class="pane-body" data-pane="dsl" hidden>
@@ -155,6 +279,15 @@
       <div class="mut" style="margin-top:4px;line-height:1.5">只作为风格参考。正式封面我们会按游戏风格重新绘制，不会直接使用你这张图，所以不用太在意画质，挑张氛围对得上的就行。</div>
       <img id="subCoverPrev" alt="" hidden style="margin-top:6px;width:160px;border-radius:6px;border:1px solid #d9d2c4" />
     </div>
+    <div class="field" id="subDecorWrap" hidden>
+      <label>本章自制装饰（会随稿件一起上传，审核时能直接看到）</label>
+      <div class="mut" id="subDecorSummary" style="margin-top:4px;line-height:1.5"></div>
+      <div class="row" style="gap:6px;margin-top:6px">
+        <button class="btn ghost" id="btnSubDecorJson" type="button">看 JSON</button>
+        <button class="btn ghost" id="btnSubDecorCopy" type="button">复制 JSON</button>
+      </div>
+      <textarea id="subDecorJson" class="decor-spec" readonly hidden style="margin-top:6px;min-height:120px"></textarea>
+    </div>
     <div class="field">
       <label>昵称（选填，最多 64 字符；中文算 2 个）</label>
       <input id="subNick" type="text" placeholder="想让别人记住的名字，可以不填" />
@@ -185,6 +318,8 @@
     <div class="modal-foot"><button class="btn pri" id="rulesClose">知道了</button></div>
   </div>
 </div>
+
+<!-- 构建产物里三方库不进包：three 由 importmap 指向 CDN，产物里的 bare import 交给浏览器解析 -->
 
 </body>
 </html>
