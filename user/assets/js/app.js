@@ -464,7 +464,7 @@
     error: ''
   };
 
-  var wallet = { loading: false, loaded: false, payouts: [], error: '' };
+  var wallet = { loading: false, loaded: false, payouts: [], days: [], error: '' };
 
   var tasksOpen = {};      // gameId -> 折叠面板是否展开
   var pickedTier = 0;      // 兑换页选中的话费券档位
@@ -605,13 +605,14 @@
       if (data) {
         if (data.wallet) coin.wallet = data.wallet;
         wallet.payouts = data.payouts || [];
+        wallet.days = data.days || [];
       }
-      rerenderIf(['mine', 'exchange']);
+      rerenderIf(['mine', 'exchange', 'earnings']);
     }).catch(function (error) {
       wallet.loading = false;
       wallet.loaded = true;
       wallet.error = (error && error.message) || '钱包读取失败';
-      rerenderIf(['mine', 'exchange']);
+      rerenderIf(['mine', 'exchange', 'earnings']);
     });
   }
 
@@ -626,6 +627,7 @@
       '<section class="wallet' + (compact ? ' wallet--flush' : '') + '">' +
         '<div class="wallet__head">' +
           '<span class="wallet__title">金币余额</span>' +
+          '<a class="wallet__link" data-link="earnings">收益明细</a>' +
           (compact ? '' : '<a class="wallet__link" data-link="exchange">兑换话费券</a>') +
         '</div>' +
         '<div class="wallet__amount">' +
@@ -633,7 +635,7 @@
         '</div>' +
         (ready
           ? (pending > 0
-              ? '<p class="wallet__hint">待结算 ' + fmtNum(pending) + ' 币，看视频结算后到账</p>'
+              ? '<p class="wallet__hint">待确认 ' + fmtNum(pending) + ' 币，明细见「收益明细」</p>'
               : '<p class="wallet__hint">在游戏内看视频、点击广告可获得金币</p>')
           : '<p class="wallet__hint">' + (wallet.error ? escapeHtml(wallet.error) : '读取中…') + '</p>') +
       '</section>';
@@ -814,6 +816,81 @@
           historyHtml +
         '</div>' +
       '</div>';
+  }
+
+  /* ============================ 视图：收益明细 ============================ */
+
+  var DAY_STATUS = {
+    pending: { label: '待结算·次日到账', cls: 'day__status--pending' },
+    held: { label: '行为异常·审核中', cls: 'day__status--held' },
+    settled: { label: '已到账', cls: 'day__status--done' },
+    void: { label: '未通过·已核销', cls: 'day__status--void' }
+  };
+
+  function renderEarnings() {
+    setHeader({ title: '收益明细', back: 'mine' });
+    ensureWallet();
+
+    var days = wallet.days || [];
+    var rowsHtml = days.length
+      ? '<ul class="days">' + days.map(function (item) {
+          var meta = DAY_STATUS[item.status] || DAY_STATUS.pending;
+          var canAppeal = item.status === 'held';
+          var appealed = !!item.appeal;
+          var games = (item.games || []).map(function (g) {
+            return '<span class="day__game">' + escapeHtml(g.gameId) + ' · ' + fmtNum(g.coin) + ' 币</span>';
+          }).join('');
+          var action = '';
+          if (canAppeal) {
+            action = appealed
+              ? '<span class="day__appeal day__appeal--done">已申请复核，等待处理</span>'
+              : '<button type="button" class="btn day__appeal" data-action="appeal-review" data-date="' + escapeHtml(item.date) + '">申请复核</button>';
+          }
+          return '<li class="day">' +
+            '<div class="day__main">' +
+              '<div class="day__top"><b>' + escapeHtml(item.date) + '</b><span class="day__status ' + meta.cls + '">' + meta.label + '</span></div>' +
+              '<div class="day__meta">看 ' + fmtNum(item.watch) + ' · 点 ' + fmtNum(item.click) + '</div>' +
+              (games ? '<div class="day__games">' + games + '</div>' : '') +
+            '</div>' +
+            '<div class="day__side"><b>' + fmtNum(item.coin) + '</b><span>币</span>' + action + '</div>' +
+          '</li>';
+        }).join('') + '</ul>'
+      : '<p class="exchange__empty">' + (wallet.error ? escapeHtml(wallet.error) : '暂无收益明细') + '</p>';
+
+    return '' +
+      '<div class="earnings-page">' +
+        walletCardHtml(true) +
+        '<div class="exchange-block">' +
+          '<h3 class="exchange-block__title">最近 7 天明细</h3>' +
+          rowsHtml +
+        '</div>' +
+        '<p class="earnings__note">审核中的收益进入人工复核，确认无误后补发；如对结果有疑问，可通过官方邮箱联系客服。</p>' +
+      '</div>';
+  }
+
+  function appealReviewDialog(date) {
+    if (!state.token) { toast('请先登录', 'error'); return; }
+    var mask = showDialog({
+      title: '申请复核',
+      html: '<p class="dialog__tip">将对 ' + escapeHtml(date) + ' 的收益记录提交人工复核，可补充说明（选填）。</p>' +
+        '<textarea class="dialog__textarea" data-appeal-reason maxlength="200" rows="3" placeholder="补充说明（选填）"></textarea>',
+      confirmText: '提交复核',
+      onConfirm: function () {
+        // showDialog 先关闭弹窗再回调，这里在关闭前先持有 textarea 引用
+        var reason = ta ? ta.value.trim() : '';
+        submitAppealReview(date, reason);
+      }
+    });
+    var ta = mask.querySelector('[data-appeal-reason]');
+  }
+
+  function submitAppealReview(date, reason) {
+    Api.appealReview(state.token, date, reason).then(function () {
+      toast('已提交复核，等待人工处理', 'ok');
+      ensureWallet(true);
+    }).catch(function (error) {
+      toast((error && error.message) || '提交失败', 'error');
+    });
   }
 
   function dateText(sec) {
@@ -1406,6 +1483,7 @@
     register: { render: renderRegister, requiresAuth: false },
     mine: { render: renderMine, requiresAuth: true, shell: 'wide' },
     exchange: { render: renderExchange, requiresAuth: true, shell: 'wide' },
+    earnings: { render: renderEarnings, requiresAuth: true, shell: 'wide' },
     cdk: { render: renderCdk, requiresAuth: true },
     pass: { render: renderModifyPassword, requiresAuth: true },
     reset: { render: renderResetPassword, requiresAuth: false },
@@ -1458,7 +1536,7 @@
   var BASE = (function () {
     var p = location.pathname.replace(/index\.html$/, '');
     if (/\/$/.test(p)) return p;
-    var m = p.match(/^(.*\/)(login|register|mine|exchange|cdk|pass|reset|email|policy|home|games)(\/[^\/]*)?$/);
+    var m = p.match(/^(.*\/)(login|register|mine|exchange|earnings|cdk|pass|reset|email|policy|home|games)(\/[^\/]*)?$/);
     return m ? m[1] : p.replace(/[^\/]*$/, '');
   })();
 
@@ -1568,6 +1646,10 @@
         ensureCoin(true);
         ensureWallet(true);
         toast('已刷新', 'ok');
+        return;
+      }
+      if (action === 'appeal-review') {
+        appealReviewDialog(actionNode.dataset.date || '');
         return;
       }
       if (action === 'pick-tier') {

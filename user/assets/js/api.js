@@ -238,6 +238,11 @@
     return legacy('walletHistory', { token: token, limit: limit || 10 });
   }
 
+  // 申请复核（仅审核中条目可申诉）
+  function appealReview(token, date, reason) {
+    return legacy('adAppealReview', { token: token, date: date, reason: reason || '' });
+  }
+
   // 兑换话费档位：tier 为面额（元），phone 为空时后端沿用已绑定的号码
   function walletExchange(token, tier, phone) {
     return legacy('walletExchange', { token: token, tier: tier, phone: phone || '' });
@@ -267,6 +272,7 @@
     userInfo: userInfo,
     adHome: adHome,
     walletHistory: walletHistory,
+    appealReview: appealReview,
     walletExchange: walletExchange,
     walletBindPhone: walletBindPhone
   };

@@ -62,7 +62,8 @@
       adHome: 'adHome',
       walletHistory: 'walletHistory',
       walletExchange: 'walletExchange',
-      walletBindPhone: 'walletBindPhone'
+      walletBindPhone: 'walletBindPhone',
+      adAppealReview: 'adAppealReview'
     },
 
     /**
