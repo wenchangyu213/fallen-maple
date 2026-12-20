@@ -449,7 +449,7 @@
    *  - adHome：钱包 + 指定游戏今日进度与任务档位（看视频 / 点击广告的里程奖励）
    *  - walletHistory：钱包汇总 + 话费券兑换记录
    *  - walletExchange：按档位扣金币建单（档位对应话费券，页面只展示金币）
-   * 金币结算发生在游戏内看广告时，网页端只读进度、做兑换。
+   * 记币在游戏内看广告时完成；待确认 → 可兑的结算是后台批次行为，网页端只读进度、做兑换。
    */
 
   var coin = {
@@ -635,7 +635,7 @@
         '</div>' +
         (ready
           ? (pending > 0
-              ? '<p class="wallet__hint">待确认 ' + fmtNum(pending) + ' 币，明细见「收益明细」</p>'
+              ? '<p class="wallet__hint">待结算 ' + fmtNum(pending) + ' 币</p>'
               : '<p class="wallet__hint">在游戏内看视频、点击广告可获得金币</p>')
           : '<p class="wallet__hint">' + (wallet.error ? escapeHtml(wallet.error) : '读取中…') + '</p>') +
       '</section>';
@@ -696,7 +696,7 @@
             '</li>';
           }).join('') + '</ul>'
         : '<p class="tasks__note">今日没有可执行的任务</p>') +
-        '<p class="tasks__note">金币在游戏内看广告时自动结算，进度与游戏内实时同步。</p>' +
+        '<p class="tasks__note">待结算币次日到账</p>' +
         '<button type="button" class="tasks__refresh" data-action="refresh-tasks">刷新进度</button>';
     }
 
@@ -821,7 +821,7 @@
   /* ============================ 视图：收益明细 ============================ */
 
   var DAY_STATUS = {
-    pending: { label: '待结算·次日到账', cls: 'day__status--pending' },
+    pending: { label: '待结算', cls: 'day__status--pending' },
     held: { label: '行为异常·审核中', cls: 'day__status--held' },
     settled: { label: '已到账', cls: 'day__status--done' },
     void: { label: '未通过·已核销', cls: 'day__status--void' }
