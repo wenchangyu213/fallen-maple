@@ -3,21 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>拼图益次元 Puzzle Bay · 拖积木，把蓝图搭成一座岛</title>
+<title>拼图益次元 · Puzzle Bay</title>
 <meta name="description" content="《拼图益次元》是一款低多边形积木拼装游戏：把积木拖进蓝图线框，一格一格搭起整座小岛。五座岛、56 座建筑，单机可玩。">
 <meta name="theme-color" content="#FFE8C8">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="拼图益次元 Puzzle Bay">
-<meta property="og:title" content="拼图益次元 Puzzle Bay">
+<meta property="og:site_name" content="拼图益次元 · Puzzle Bay">
+<meta property="og:title" content="拼图益次元 · Puzzle Bay">
 <meta property="og:description" content="拖积木，贴进蓝图，把整座小岛重新搭起来。">
-<meta property="og:image" content="https://luofeng-studio.com/puzzlebay/assets/hero-kv.png">
+<meta property="og:image" content="https://luofeng-studio.com/puzzlebay/assets/hero-kv.jpg">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:locale:alternate" content="en_US">
 <link rel="canonical" href="https://luofeng-studio.com/puzzlebay/">
 <meta property="og:url" content="https://luofeng-studio.com/puzzlebay/">
-<link rel="icon" type="image/png" sizes="64x64" href="assets/icon-64.png">
-<link rel="apple-touch-icon" href="assets/icon-256.png">
-<link rel="preload" as="image" href="assets/hero-kv.png">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/icon-round-64.png">
+<link rel="apple-touch-icon" href="assets/icon-round-256.png">
+<link rel="preload" as="image" href="assets/hero-kv.jpg">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -25,7 +25,7 @@
   "name": "拼图益次元",
   "alternateName": "Puzzle Bay",
   "url": "https://luofeng-studio.com/puzzlebay/",
-  "image": "https://luofeng-studio.com/puzzlebay/assets/hero-kv.png",
+  "image": "https://luofeng-studio.com/puzzlebay/assets/hero-kv.jpg",
   "description": "一款低多边形积木拼装游戏：把积木拖进蓝图线框，一格一格搭起整座小岛。",
   "genre": ["Puzzle", "Casual"],
   "gamePlatform": ["Android"],
@@ -144,10 +144,6 @@ p{margin:0}
 .hero-art{position:relative}
 .hero-art .frame{position:relative;border-radius:26px;background:#fff;padding:9px;box-shadow:0 30px 60px rgba(140,88,36,.24);transform:rotate(-1.6deg)}
 .hero-art img{width:100%;height:auto;border-radius:19px}
-.hero-tag{position:absolute;left:-14px;bottom:-18px;display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:10px 15px;box-shadow:0 12px 26px rgba(120,80,40,.16);transform:rotate(1.5deg)}
-.hero-tag b{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#EAF3FF;color:var(--blue-d);font-size:15px}
-.hero-tag span{font-size:12.5px;font-weight:800;color:var(--ink);line-height:1.35}
-.hero-tag small{display:block;color:var(--muted);font-weight:700;font-size:11px}
 .scroll-hint{display:inline-flex;align-items:center;gap:8px;margin-top:36px;font-size:12.5px;font-weight:800;color:#A08569;letter-spacing:.06em}
 .scroll-hint svg{width:16px;height:16px;animation:bob 1.8s ease-in-out infinite}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
@@ -254,7 +250,7 @@ p{margin:0}
 .dl-platform{font-size:12px;font-weight:800;color:#CFE0FA;letter-spacing:.04em}
 
 /* ============ 页脚 ============ */
-.foot{background:#2E241C;color:#CBBBA7;padding:56px 0 24px;margin-top:78px}
+.foot{background:#2E241C;color:#CBBBA7;padding:56px 0 24px;margin-top:40px}
 .foot-grid{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:32px}
 .foot-brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .foot-brand img{width:38px;height:38px;border-radius:11px}
@@ -294,7 +290,6 @@ p{margin:0}
   .hero h1{font-size:clamp(40px,12vw,56px)}
   .hero-cta{gap:10px}
   .hero-cta .btn{flex:1 1 auto}
-  .hero-tag{left:auto;right:8px;bottom:-14px;padding:8px 12px}
   .stats-in{grid-template-columns:1fr 1fr;padding:18px 8px;gap:4px}
   .stat:nth-child(2){border-right:0}
   .stat{padding:10px 6px}
@@ -321,7 +316,7 @@ p{margin:0}
 <header class="head" id="head">
   <div class="head-in">
     <a class="brand" href="./">
-      <img src="assets/icon-256.png" alt="拼图益次元图标">
+      <img src="assets/icon-round-96.png" alt="拼图益次元图标">
       <span class="brand-txt"><b>拼图益次元</b><span>Puzzle Bay</span></span>
     </a>
     <nav class="nav" aria-label="主导航">
@@ -335,7 +330,6 @@ p{margin:0}
         <button type="button" data-lang="zh" class="on">中文</button>
         <button type="button" data-lang="en">EN</button>
       </div>
-      <a class="btn btn-tap btn-sm head-cta" href="#" data-taptap data-t="ctaTapShort">TapTap 下载</a>
       <button class="menu-btn" type="button" id="menuBtn" aria-expanded="false" aria-controls="mobileNav" aria-label="菜单"><span></span></button>
     </div>
   </div>
@@ -383,11 +377,7 @@ p{margin:0}
       </a>
     </div>
     <div class="hero-art">
-      <div class="frame"><img src="assets/hero-kv.png" width="1920" height="1080" alt="拼图益次元主视觉：低多边形小岛与积木建筑"></div>
-      <div class="hero-tag">
-        <b>★</b>
-        <span><span data-t="heroTagLevel">第 1 关 · 木屋</span><small data-t="heroBadge">v1.0.12 · 五座岛</small></span>
-      </div>
+      <div class="frame"><img src="assets/hero-kv.jpg" width="1440" height="810" alt="拼图益次元主视觉：低多边形小岛与积木建筑"></div>
     </div>
   </div>
 </section>
@@ -414,21 +404,21 @@ p{margin:0}
     </div>
     <div class="steps">
       <article class="step rv">
-        <div class="step-img"><img src="assets/hub.png" width="1280" height="720" loading="lazy" alt="小岛上的蓝色木牌与待建蓝图"><span class="step-num">1</span></div>
+        <div class="step-img"><img src="assets/hub.jpg" width="1100" height="619" loading="lazy" alt="小岛上的蓝色木牌与待建蓝图"><span class="step-num">1</span></div>
         <div class="step-body">
           <h3 data-t="step1t">上岛，挑一块木牌</h3>
           <p data-t="step1d">每座岛上立着 6 到 18 块蓝色木牌，每一块都是一座等着落成的建筑。</p>
         </div>
       </article>
       <article class="step rv">
-        <div class="step-img"><img src="assets/level.png" width="1280" height="720" loading="lazy" alt="拖拽右侧托盘里的积木补全蓝色线框"><span class="step-num">2</span></div>
+        <div class="step-img"><img src="assets/level.jpg" width="1100" height="619" loading="lazy" alt="拖拽右侧托盘里的积木补全蓝色线框"><span class="step-num">2</span></div>
         <div class="step-body">
           <h3 data-t="step2t">拖积木，贴进蓝图</h3>
           <p data-t="step2d">四块到一百九十一块不等。靠近蓝色线框会自动吸附，变绿就是能放下。</p>
         </div>
       </article>
       <article class="step rv">
-        <div class="step-img"><img src="assets/chapters.png" width="1422" height="800" loading="lazy" alt="章节地图上的五座小岛"><span class="step-num">3</span></div>
+        <div class="step-img"><img src="assets/chapters.jpg" width="1100" height="622" loading="lazy" alt="章节地图上的五座小岛"><span class="step-num">3</span></div>
         <div class="step-body">
           <h3 data-t="step3t">点亮它，整岛苏醒</h3>
           <p data-t="step3d">房子会亮灯、冒烟、通水。集齐一座岛，才解锁下一座。</p>
@@ -587,7 +577,7 @@ p{margin:0}
       <div class="dl-copy">
         <h2 data-t="dlTitle">现在就去搭第一座房子</h2>
         <p data-t="dlLead">在 TapTap 搜索「拼图益次元」，或者直接点下面的按钮。</p>
-        <small data-t="dlNote">安卓 · v1.0.12 · 商店页上线后此按钮直达</small>
+        <small data-t="dlNote">安卓 · 商店页上线后此按钮直达</small>
       </div>
       <div class="dl-action">
         <a class="btn btn-cream" href="#" data-taptap>
@@ -608,10 +598,10 @@ p{margin:0}
     <div class="foot-grid">
       <div>
         <div class="foot-brand">
-          <img src="assets/icon-256.png" alt="">
-          <div><b>落饼枫林工作室</b><span>Fallen Maple Studio</span></div>
+          <img src="assets/icon-round-96.png" alt="">
+          <div><b data-t="footBrand">落饼枫林｜独游小作坊🌿</b><span>Fallen Maple Studio</span></div>
         </div>
-        <p class="foot-tag" data-t="footTag">一个做小游戏的小工作室。慢慢做，做扎实。</p>
+        <p class="foot-tag" data-t="footTag">一群慢慢打磨热爱的独立创作者<br>记录游戏从零诞生的全过程｜踩坑碎碎念<br>在这里沉淀想法，等待与你相遇✨</p>
       </div>
       <div>
         <h4 data-t="footGame">游戏</h4>
@@ -640,7 +630,7 @@ p{margin:0}
     </div>
     <div class="foot-btm">
       <span data-t="copyright">© 2026 落饼枫林工作室 Fallen Maple Studio</span>
-      <span>Puzzle Bay · v1.0.12</span>
+      <span>Puzzle Bay</span>
     </div>
   </div>
 </footer>
@@ -662,7 +652,6 @@ const T = {
     skip: "跳到主要内容",
     brandName: "拼图益次元",
     navPlay: "玩法", navIslands: "岛屿", navWorkshop: "创意工坊", navFaq: "常见问题", navDownload: "下载",
-    ctaTapShort: "TapTap 下载",
     ctaTap: "TapTap 下载", ctaWorkshop: "进入创意工坊", ctaStudio: "落枫工作室官网", ctaWorkshop2: "打开创意工坊",
     eyebrow: "落枫工作室 · 低多边形拼装解谜",
     heroTitle: '拼图<span class="em">益次元</span>',
@@ -670,7 +659,7 @@ const T = {
     heroLead: "拖一块积木，靠近蓝图就会自动吸附。把散落的线框一格一格填满，让整座小岛重新亮起来。",
     heroSub: "五座风格各异的小岛，从枫叶谷到星穹圣城。没有倒计时，也没有体力条，只有“差最后一块”的那种手感。",
     chip1: "单机可玩", chip2: "本地存档", chip3: "无强制内购",
-    heroTagLevel: "第 1 关 · 木屋", heroBadge: "v1.0.12 · 五座岛",
+    heroTagLevel: "", heroBadge: "",
     scrollHint: "往下看怎么玩",
     statIslands: "座岛已开放", statBuildings: "座建筑", statCells: "格蓝图", statBlocks: "块积木",
     playKicker: "玩法",
@@ -706,22 +695,22 @@ const T = {
     faq4a: "进度保存在当前设备本地，暂不支持跨设备同步。清理浏览器数据或卸载应用会清空进度。",
     dlTitle: "现在就去搭第一座房子",
     dlLead: "在 TapTap 搜索「拼图益次元」，或者直接点下面的按钮。",
-    dlNote: "安卓 · v1.0.12 · 商店页上线后此按钮直达",
+    dlNote: "安卓 · 商店页上线后此按钮直达",
     dlBtn: "去 TapTap 下载",
     dlPlatform: "TapTap（Android）",
-    footTag: "一个做小游戏的小工作室。慢慢做，做扎实。",
+    footBrand: "落饼枫林｜独游小作坊🌿",
+    footTag: "一群慢慢打磨热爱的独立创作者<br>记录游戏从零诞生的全过程｜踩坑碎碎念<br>在这里沉淀想法，等待与你相遇✨",
     footGame: "游戏", footStudio: "工作室", footSupport: "支持",
     footHome: "工作室官网", footWorks: "作品集", footPrivacy: "隐私政策", footContact: "联系我们", footWorkshop: "创意工坊",
     copyright: "© 2026 落饼枫林工作室 Fallen Maple Studio",
     toastTap: "TapTap 商店页正在上线，稍后再来看看。",
-    metaTitle: "拼图益次元 Puzzle Bay · 拖积木，把蓝图搭成一座岛",
+    metaTitle: "拼图益次元 · Puzzle Bay",
     metaDesc: "《拼图益次元》是一款低多边形积木拼装游戏：把积木拖进蓝图线框，一格一格搭起整座小岛。五座岛、56 座建筑，单机可玩。"
   },
   en: {
     skip: "Skip to content",
     brandName: "Puzzle Bay",
     navPlay: "Gameplay", navIslands: "Islands", navWorkshop: "Workshop", navFaq: "FAQ", navDownload: "Download",
-    ctaTapShort: "Get it on TapTap",
     ctaTap: "Download on TapTap", ctaWorkshop: "Open the Workshop", ctaStudio: "Studio website", ctaWorkshop2: "Open the Workshop",
     eyebrow: "Fallen Maple Studio · Low-poly block puzzle",
     heroTitle: 'Puzzle <span class="em">Bay</span>',
@@ -729,7 +718,7 @@ const T = {
     heroLead: "Drag a block near the blueprint and it snaps into place. Fill the empty cells one by one until the whole island lights up again.",
     heroSub: "Five islands, from Maple Vale to Starhaven. No timers, no energy bars — just the feeling of placing the very last block.",
     chip1: "Offline play", chip2: "Local save", chip3: "No forced IAP",
-    heroTagLevel: "Level 1 · Cabin", heroBadge: "v1.0.12 · Five islands",
+    heroTagLevel: "", heroBadge: "",
     scrollHint: "See how it plays",
     statIslands: "islands open", statBuildings: "buildings", statCells: "blueprint cells", statBlocks: "blocks",
     playKicker: "Gameplay",
@@ -765,15 +754,16 @@ const T = {
     faq4a: "Progress is stored on the current device only. Clearing browser data or uninstalling the app will erase it.",
     dlTitle: "Go build your first house",
     dlLead: "Search “Puzzle Bay” on TapTap, or just hit the button.",
-    dlNote: "Android · v1.0.12 · direct link once the store page is live",
+    dlNote: "Android · direct link once the store page is live",
     dlBtn: "Download on TapTap",
     dlPlatform: "TapTap (Android)",
-    footTag: "A small studio making small games. Slowly, and properly.",
+    footBrand: "Fallen Maple · Indie Workshop 🌿",
+    footTag: "A few creators, slowly polishing what they love<br>Documenting a game from zero — every wrong turn included<br>A place to keep ideas, until they meet you ✨",
     footGame: "Game", footStudio: "Studio", footSupport: "Support",
     footHome: "Studio website", footWorks: "Portfolio", footPrivacy: "Privacy policy", footContact: "Contact", footWorkshop: "Workshop",
     copyright: "© 2026 Fallen Maple Studio",
     toastTap: "The TapTap store page is going live soon. Check back in a few days.",
-    metaTitle: "Puzzle Bay — Drag the blocks, build the island",
+    metaTitle: "Puzzle Bay · 拼图益次元",
     metaDesc: "Puzzle Bay is a low-poly block puzzle game. Drag blocks into the blueprint frame, snap them in place, and rebuild every building on the island. Five islands, 56 buildings, playable offline."
   }
 };
