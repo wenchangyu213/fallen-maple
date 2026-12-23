@@ -39,6 +39,23 @@
       downloadUrl: 'https://www.pgyer.com/app/install/1e2b761480e448d1195b42a5846db198',
       // 分发页：iOS 或需要看版本信息时用它
       pageUrl: 'https://www.pgyer.com/app/build/1e2b761480e448d1195b42a5846db198'
+    },
+    {
+      id: 'puzzle',
+      // 金币任务 / 看广告结算用的游戏标识，与游戏内上报（adreport/api.js 的 GAME_ID）一致
+      apiId: 'puzzle-bay',
+      name: '拼图益次元',
+      iconUrl: 'assets/img/game-puzzle.jpg',
+      tags: ['益智', '拼图', '单机'],
+      short: '十座小岛、176 关拼图，把散落的碎片一块块归位。',
+      // 热度 / 关注为占位展示值，与股市风云录同一口径，暂未接真实统计
+      heat: '12.4k',
+      follow: '9.8k',
+      updated: '2026-12-23',
+      version: '1.0.14(15)',
+      // 同股市风云录：/app/install/<aKey> 会 302 到现签的 APK 直链，点击即下载
+      downloadUrl: 'https://www.pgyer.com/app/install/715bd7eb432f83e97680167670e47039',
+      pageUrl: 'https://www.pgyer.com/app/build/715bd7eb432f83e97680167670e47039'
     }
   ];
 
