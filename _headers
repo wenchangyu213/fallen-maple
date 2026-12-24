@@ -1,10 +1,11 @@
-# 响应头规则：站点根目录 _headers（Netlify 与 Cloudflare Pages 语法一致）
+# 响应头规则：站点根目录 _headers（Netlify / Cloudflare Pages / Cloudflare Workers 静态资源语法一致）
 # 目的：/data/** 下的静态数据（棱堡 cdk 码表、股市风云录活动配置等）允许任意来源的网页脚本读取。
 # 这些文件都是公开只读数据，放开 CORS 不会泄露任何密钥。
 #
-# cloudflare-pages 分支上的分工：_routes.json 把 /data/** 排除在 Worker 之外，
-# 请求直接由静态资源返回，本文件生效；万一某条请求仍进了 Worker，
-# _worker.js 里的 serveData() 也会补同样的头，两条路都通。
+# cloudflare-pages 分支上的分工：/data/** 不在 wrangler.jsonc 的 run_worker_first 名单里，
+# 由静态资源服务直接返回，本文件生效；万一某条请求仍进了 Worker，
+# src/worker.js 的 serveData() 也会补同样的头，两条路都通。
+# 注意：本文件会被 wrangler 当配置读取、不当静态资源上传，不要写进 .assetsignore。
 
 /data/*
   Access-Control-Allow-Origin: *

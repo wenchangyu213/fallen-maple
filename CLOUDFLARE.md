@@ -1,61 +1,86 @@
-# Cloudflare Pages 迁移说明
+# Cloudflare Workers 迁移说明
 
-本分支（`cloudflare-pages`）是站点从 Netlify 迁到 Cloudflare Pages 的落地分支。`main` 仍然指向 Netlify 的现状，两边互不影响；等 Cloudflare 侧验收通过后再决定是否合并。
+本分支（`cloudflare-pages`，名字没改但实际走的是 Workers）是站点从 Netlify 迁出的落地分支。`main` 仍指向 Netlify 的现状，两边互不影响。
 
-## 为什么换
+## 为什么换、为什么是 Workers
 
-Netlify 免费版已改成积分制：每月 300 credits、硬上限、不能充值、不结转，用完整个团队站点全部 `Site not available`。单价是生产部署 15 credits/次、带宽 20 credits/GB、Web 请求 2 credits/万次，等于**一个月只能跑 20 次生产部署**。本仓库近 30 天有 46 次提交，额度撑不住。
+Netlify 免费版改成了积分制：每月 300 credits、硬上限、不能充值、不结转，用完整个团队站点全部 `Site not available`。单价是生产部署 15 credits/次、带宽 20 credits/GB、Web 请求 2 credits/万次，换算下来**一个月只有 20 次生产部署、约 15 GB 流量**。本仓库近 30 天 46 次提交，5,000 日活大约需要 300 GB/月流量，两个维度都撑不住。
 
-Cloudflare Pages 免费版：静态请求与带宽不限量，500 次构建/月，单站点 20,000 文件、单文件 25 MiB，Pages Functions 走 Workers Free 的 10 万请求/天。本仓库 5,029 个文件、最大单文件 21.94 MB，都在额度内。
+选 Workers 而不是 Pages，是因为账号里已经找不到 Pages 建项入口，只剩「Set up your application（Workers Builds）」。功能上两者等价：静态资源都不计费、都支持 `_headers`/`_redirects`、都能用 `env.ASSETS` 取文件。
 
-## Cloudflare 和 Netlify 的三处不兼容
+## 仓库结构
 
-| 原来靠 Netlify 的什么 | Cloudflare 上为什么不行 | 现在的做法 |
-| --- | --- | --- |
-| `_redirects` 把 `/user/api/*` 反代到 Lambda（`200`） | Cloudflare 的 Proxying 只支持站内相对地址，**不能代理外部域名** | 写进 `_worker.js` 的 `proxyApi()` |
-| `_redirects` 把 `/user/<route>` 回落到 `/user/index.html` | 官方文档：`_redirects` 的规则**不作用于 Functions 处理的请求**；高级模式下所有请求都进 `_worker.js` | 写进 `_worker.js` 的 `serveSpa()`，URL 保持原样，页面里的 `<base>` 照旧工作 |
-| `_headers` 给 `/data/**` 放开 CORS | Function 返回的响应不吃 `_headers` | `_worker.js` 的 `serveData()` 自己补；`_routes.json` 又把 `/data/**` 排除在 Worker 外，走静态资源时 `_headers` 兜底 |
+| 文件 | 作用 |
+| --- | --- |
+| `wrangler.jsonc` | 部署配置：Worker 入口、静态资源目录、`run_worker_first` 白名单 |
+| `src/worker.js` | 唯一的 Worker 代码：接口反代、`/data` CORS、用户中心干净路由回落 |
+| `.assetsignore` | 哪些仓库文件不当作静态资源上传（`.git`、`src`、配置、文档） |
+| `_headers` | `/data/**` 的 CORS 响应头（未进 Worker 的静态请求走它） |
+| `_redirects` | 空规则，只留注释。Cloudflare 不能代理外部域名，规则全在 Worker 里 |
 
-## 本分支改了哪些文件
+## 静态与动态的划分（这是额度闸门）
 
-- `_worker.js`：四段式处理——接口代理、`/data/**` 补 CORS、用户中心干净路由回落、其余交回静态资源。SPA 路由表与 `app.js` 的 `ROUTES` 对齐，另外补上了 Netlify 上一直漏配的 `/user/earnings`。
-- `_routes.json`（新增）：只让 14 条路径进 Worker，其余静态资源直出，省 Workers 请求额度也更快。
-- `_redirects`：清空规则，只留注释说明原因（主分支不要合并这个文件）。
-- `_headers`：语法两平台通用，只补了注释。
+`wrangler.jsonc` 里的 `assets.run_worker_first` 是一个数组：
 
-## 上线步骤
+```jsonc
+"run_worker_first": [
+  "/user/api/*",
+  "/user/home", "/user/games", "/user/login", "/user/register",
+  "/user/mine", "/user/exchange", "/user/earnings", "/user/cdk",
+  "/user/pass", "/user/reset", "/user/email", "/user/policy", "/user/policy/*"
+]
+```
 
-1. Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git，选 `wenchangyu213/fallen-maple`。
-2. 生产分支先填 `cloudflare-pages`（验收完再改回 `main`）。
-3. 构建命令留空，构建输出目录填 `/`（仓库根目录就是站点根，没有构建步骤）。
-4. 首次部署后拿 `xxx.pages.dev` 逐条走下面的验收清单。
-5. 域名：`luobinfenglin.top` 要在注册商把 NS 改成 Cloudflare 分配的两个 nameserver（Cloudflare 的 apex 记录需要托管 DNS，不能只加 CNAME），然后在 Pages 项目里 Custom domains 添加 `luobinfenglin.top` 和 `www`。切换期间有短暂解析空窗，建议低峰操作。
+语义是「**只有命中这些路径才调用 Worker**」，其余请求全部由静态资源服务直接返回。所以：
 
-## 验收清单（在 pages.dev 上先跑一遍）
+- 图片、字体、`blogs/`、`games/`、`portfolio/`、`preview/`、`/data/**` → 不进 Worker，**不消耗每天 10 万次请求额度**。
+- 用户中心 12 条前端路由和 `/user/api/*` → 进 Worker，负责 SPA 回落和 Lambda 反代。
+
+⚠️ 新增前端路由必须两处同时改：`src/worker.js` 的 `SPA_ROUTES` 和 `wrangler.jsonc` 的 `run_worker_first`。漏了前者页面 404；漏了后者请求被静态服务接走、SPA 回落失效。
+
+## 部署
+
+**方式一：Workers Builds（对应 Dashboard 的 Set up your application）**
+
+1. Workers & Pages → Create application → 选 `wenchangyu213/fallen-maple` → Begin setup。
+2. Project name 填 `fallen-maple`（必须与 `wrangler.jsonc` 的 `name` 一致，否则会被当成另一个 Worker 新建）。
+3. Build command 留空；Deploy command 保持 `npx wrangler deploy`；Preview command 保持 `npx wrangler preview`。
+4. Save and Deploy。日志里应出现 `Read ... files from the assets directory`（扫描到的条目数，含被忽略的）和 `Total Upload: ~4 KiB`（这是 Worker 代码本身，静态资源另算）。
+
+**方式二：本地发布**：`npx wrangler login` 后在仓库根执行 `npx wrangler deploy`。
+
+## 验收清单（先在 `fallen-maple.<子域>.workers.dev` 跑）
 
 | 检查 | 期望 |
 | --- | --- |
-| `/` | 主站首页正常，样式和图片都在 |
-| `/user/login` 直接刷新 | 200，出登录页；不是 404 |
-| `/user/policy/0` 直接刷新 | 200，协议页正常，CSS 没丢 |
-| `/user/earnings` 直接刷新 | 200（Netlify 上这条是 404，属于历史漏配） |
-| 登录一次 | 请求打到 `/user/api/getLogin` 之类并且返回正常，浏览器控制台没有 CORS 报错 |
+| `/` | 主站首页正常，样式、图片都在 |
+| `/user/login` 直接刷新 | 200 出登录页；不是 404 |
+| `/user/policy/0` 直接刷新 | 200，CSS 没丢 |
+| `/user/earnings` 直接刷新 | 200（Netlify 上这条一直 404，属历史漏配） |
+| 登录一次 | 请求打到 `/user/api/...` 并正常返回，控制台无 CORS 报错 |
 | `/data/prismbastion/cdk.cdk` | 响应头有 `access-control-allow-origin: *` |
-| `/data/capitalsaga/activity.json` 的 OPTIONS | 204 |
+| `/portfolio/games/star-tunnel-rush/src/settings.json` | 200（Cocos bundle，别被 `.assetsignore` 误伤） |
 
-本地已验证：用 Node 模拟 `env.ASSETS` 跑了上述分支逻辑（SPA 回落、`/data` CORS、接口预检、静态资源不被改写），7 项断言全过。
+## 额度与风险
 
-## 已知细节
-
-- `config.js` 的接口前缀按**当前页面 URL** 算：`/user/login` → `/user/api/` 正确；`/user/policy/0` 这种两层路径会算成 `/user/policy/api/`。协议页不发请求，暂时没有影响，真要修就改成按 `<base>` 或写死 `/user/api/`。
-- 每次请求进 Worker 都算 Workers 请求量，所以 `_routes.json` 的白名单尽量窄；以后新增前端路由，要同时改 `_worker.js` 的 `SPA_ROUTES` 和 `_routes.json` 的 `include`。
-- 回退：Netlify 项目不要删，DNS 指回去即可。
-
-## 额度对照（2026-12）
-
-| | Netlify Free | Cloudflare Pages Free |
+| 项 | 免费版 | 我们的用量 |
 | --- | --- | --- |
-| 静态带宽/请求 | 计入 300 credits（约 15 GB 或 150 万请求/月） | 不限量 |
-| 部署次数 | 15 credits/次，约 20 次/月 | 500 次/月，1 并发 |
-| 站点文件 | 无明确上限 | 20,000 个，单文件 25 MiB |
-| 动态请求 | Functions compute 计 credits | Workers 10 万请求/天，10ms CPU/次 |
+| 静态资源请求/带宽 | 不计费、不设限 | 5,000 日活 ≈ 300 GB/月，随意 |
+| Worker 请求 | 10 万次/天，超了 Error 1027（fail closed，整站不可用） | 只有用户中心与接口，约 3,000 次/天 |
+| 静态文件数 | 20,000 / 版本 | 约 5,000 |
+| 单文件大小 | 25 MiB | 最大 21.94 MB（思源黑体 Bold） |
+
+两个真实踩过的坑：
+
+1. `.assetsignore` 里**不带前导斜杠的目录名会匹配任意层级**。最初写成 `src/`，把 `portfolio/games/*/src/`（Cocos 引擎 bundle）和 `preview/*/src/` 全排掉了，线上会白屏。现已全部改成根锚定：`/src/`、`/knowledges/`。
+2. `_headers`、`_redirects` 会被 wrangler 当配置读取、不当资源上传，日志里 `Ignoring asset: _headers` 是正常现象，**不要**把它们写进 `.assetsignore`，否则 `/data` 的 CORS 会丢。
+
+冲破 10 万/天时升 Workers Paid（$5/月，1,000 万请求/月）。
+
+## Applixir 相关
+
+Applixir 的站点审核门槛是每天至少 5,000 次广告曝光或日活，并要求在根域名放 `ads.txt`。目前仓库里既没有 `ads.txt`，也没有任何 applixir 代码。接入时把 `ads.txt` 放在仓库根目录即可：它不在 `run_worker_first` 名单里，会被当静态文件直出，也不受 SPA 回落影响。
+
+## 回退
+
+Netlify 项目不要删。域名解析指回 Netlify，或把 `main` 重新部署回去即可；`main` 分支从未改动。

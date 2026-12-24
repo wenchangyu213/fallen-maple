@@ -1,18 +1,25 @@
 /**
- * Cloudflare Pages 高级模式 Worker（cloudflare-pages 分支专用）
+ * Cloudflare Workers：静态资源 + 单个 Worker（cloudflare-pages 分支）
+ *
+ * 部署形态见根目录 wrangler.jsonc：
+ *   main                          = ./src/worker.js
+ *   assets.directory              = ./             （仓库根目录就是站点根）
+ *   assets.binding                = ASSETS
+ *   assets.run_worker_first       = 仅 /user/api/* 和 12 条前端路由
+ *
+ * 关键点：run_worker_first 是数组时，**只有命中的路径才会调用 Worker**，
+ * 其余请求（图片、字体、/data、blogs、games 等）由静态资源直接返回，
+ * 既不消耗 Workers 每天 10 万次的请求额度，也不会被这里改写。
  *
  * 一个文件顶替 Netlify 上的三件事，因为 Cloudflare 的规则和 Netlify 并不等价：
  *   1) _redirects 的 `/user/api/* -> Lambda 200` 反代：Cloudflare 的 _redirects
  *      **只支持站内相对地址，不能代理外部域名**，所以必须在代码里转。
- *   2) _redirects 的用户中心干净路由回落：Cloudflare 明确写了「_redirects 里的规则
- *      不会作用于 Functions 处理的请求」，高级模式下所有请求都进本 Worker，
- *      所以 /user/login 这类路径的 index.html 回落也得写在代码里。
- *   3) _headers 给 /data/** 放开的 CORS：Function 返回的响应不吃 _headers，
- *      这里自己补。_headers 文件仍保留，给被 _routes.json 排除、直接走静态资源
- *      的请求兜底。
+ *   2) _redirects 的用户中心干净路由回落：_redirects 的规则不作用于 Worker
+ *      处理的请求，所以 /user/login 这类路径的 index.html 回落写在代码里。
+ *   3) _headers 给 /data/** 放开的 CORS：Worker 返回的响应不吃 _headers，
+ *      这里自己补；\/data 没被 run_worker_first 命中时走静态资源，由 _headers 兜底。
  *
  * 其余请求一律原样交回静态资源（env.ASSETS），不影响主站页面。
- * 部署：本文件放在 Pages 项目输出根目录（与 index.html、_headers 同级）。
  */
 
 const BACKEND = 'https://fd2w7fqcbxn5tjonr2eyg5rdk40tylhh.lambda-url.ap-northeast-1.on.aws/';

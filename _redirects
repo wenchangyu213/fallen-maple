@@ -1,15 +1,15 @@
-# Cloudflare Pages 上这个文件刻意不写任何规则（cloudflare-pages 分支）。
+# 这个文件在 Cloudflare 上不写任何规则（cloudflare-pages 分支走 Workers 静态资源）。
 #
-# 原因有两条，都是 Cloudflare 与 Netlify 的差异：
-#   1) 代理只能站内：Netlify 的 `/user/api/* https://<lambda> 200` 在 Cloudflare 无效，
-#      官方文档写明「Proxying will only support relative URLs on your site.
-#      You cannot proxy external domains.」
-#   2) 规则不作用于 Functions：官方文档写明「Redirects defined in the `_redirects` file
-#      are not applied to requests served by Pages Functions」。本项目用了根目录
-#      _worker.js（高级模式），所有请求都进 Worker，_redirects 里的回落规则不会再生效。
+# 原因：Cloudflare 的 _redirects 只能代理站内相对地址，官方文档写明
+# 「Proxying will only support relative URLs on your site. You cannot proxy external domains.」
+# 原来 Netlify 那条 `/user/api/* https://<lambda> 200` 在这里无效。
 #
-# 所以原来的两条规则都搬进了 _worker.js：
-#   - /user/api/*      -> Lambda 同源反代 + CORS
-#   - /user/<route>    -> /user/index.html（保留原 URL，供前端 History 路由）
+# 现在两条规则都在 src/worker.js 里：
+#   - /user/api/*    -> Lambda 同源反代 + CORS（proxyApi）
+#   - /user/<route>  -> /user/index.html 回落（serveSpa），由 wrangler.jsonc 的
+#                       assets.run_worker_first 决定哪些路径会进 Worker
+#
+# 另外：这个文件和 _headers 会被 wrangler 当配置读取、不当静态资源上传，
+# 部署日志里显示 "Ignoring asset: _redirects" 是正常的，不要写进 .assetsignore。
 #
 # 主分支仍走 Netlify，那边的 _redirects 保持原样，不要把这个文件合并回去。

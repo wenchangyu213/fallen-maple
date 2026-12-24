@@ -1,0 +1,23 @@
+# 静态资源目录 = 仓库根，所以部署配置、源码、说明文档都不该被当成站点文件上传。
+# 格式同 .gitignore —— 注意：**不带前导斜杠的目录名会匹配任意层级**，
+# 站点里的 portfolio/games/*/src/（Cocos 引擎 bundle）就因此被误伤过，全部改成根锚定。
+# 另：_headers / _redirects 不要写进来，静态资源服务要靠它们（/data 的 CORS 由 _headers 兜底），
+# wrangler 会自己把这两个当配置读取、不当资源上传。
+
+/.git/
+/.gitignore
+/.assetsignore
+/wrangler.jsonc
+/wrangler.toml
+/package.json
+/package-lock.json
+/node_modules/
+
+# Worker 源码与部署文档（只在根目录）
+/src/
+/CLOUDFLARE.md
+/README.md
+/user/README.md
+
+# 本地未纳入版本库的笔记
+/knowledges/

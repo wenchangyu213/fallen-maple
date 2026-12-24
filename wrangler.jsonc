@@ -1,0 +1,37 @@
+{
+  // Cloudflare Workers + 静态资源（cloudflare-pages 分支）
+  // 部署：Cloudflare Workers Builds 连仓库后执行 `npx wrangler deploy`，
+  // 或本地 `npx wrangler deploy`（需先 `npx wrangler login`）。
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fallen-maple",
+  "main": "./src/worker.js",
+  "compatibility_date": "2026-12-24",
+  "upload_source_maps": true,
+  "assets": {
+    // 仓库根目录就是站点根（index.html、blogs、games、user、data 都在这里）
+    "directory": "./",
+    // Worker 里用 env.ASSETS.fetch() 取静态资源
+    "binding": "ASSETS",
+    // 关键：只有这些路径会调用 Worker，其余（图片/字体/数据文件/各专题页）
+    // 由静态资源直接返回，不占 Workers 每天 10 万次请求额度。
+    // 新增前端路由时，这里和 src/worker.js 的 SPA_ROUTES 要同时加。
+    "run_worker_first": [
+      "/user/api/*",
+      "/user/home",
+      "/user/games",
+      "/user/login",
+      "/user/register",
+      "/user/mine",
+      "/user/exchange",
+      "/user/earnings",
+      "/user/cdk",
+      "/user/pass",
+      "/user/reset",
+      "/user/email",
+      "/user/policy",
+      "/user/policy/*"
+    ],
+    // 没命中静态文件就 404，不做全局 SPA 回落（回落只发生在用户中心那几条路径上）
+    "not_found_handling": "none"
+  }
+}
