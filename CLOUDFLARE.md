@@ -66,7 +66,7 @@ Netlify 免费版改成了积分制：每月 300 credits、硬上限、不能充
 | 项 | 免费版 | 我们的用量 |
 | --- | --- | --- |
 | 静态资源请求/带宽 | 不计费、不设限 | 5,000 日活 ≈ 300 GB/月，随意 |
-| Worker 请求 | 10 万次/天，超了 Error 1027（fail closed，整站不可用） | 只有用户中心与接口，约 3,000 次/天 |
+| Worker 请求 | 10 万次/天，超了命中的动态路径返回 Error 1027（静态资源仍可出） | 只有用户中心与接口，约 3,000 次/天 |
 | 静态文件数 | 20,000 / 版本 | 约 5,000 |
 | 单文件大小 | 25 MiB | 最大 21.94 MB（思源黑体 Bold） |
 
@@ -76,6 +76,46 @@ Netlify 免费版改成了积分制：每月 300 credits、硬上限、不能充
 2. `_headers`、`_redirects` 会被 wrangler 当配置读取、不当资源上传，日志里 `Ignoring asset: _headers` 是正常现象，**不要**把它们写进 `.assetsignore`，否则 `/data` 的 CORS 会丢。
 
 冲破 10 万/天时升 Workers Paid（$5/月，1,000 万请求/月）。
+
+## 安全与限频
+
+目标不是抗 DDoS（静态在边缘，Cloudflare 兜得住），而是**给滥用设上限**。两件事配套使用。
+
+### 1. 来源暗号（Worker → Lambda）
+
+Function URL 是公网公开地址，而且就写在前端源码里，任何人可以绕过 Cloudflare 直连。Worker 反代时会带上 `X-Origin-Verify`，后端在 `helpers/originGuard.js` 校验。
+
+配置两步，顺序不能反：
+
+1. Lambda 环境变量：`ORIGIN_VERIFY=<一段随机串>`，`ORIGIN_VERIFY_MODE=log`
+2. Worker secret：`npx wrangler secret put ORIGIN_SECRET`（值必须与上面完全一致）
+
+`log` 模式只记日志不拦，用来确认线上到底谁在调用。**等微信小程序（目前直连 Lambda、不带这个头）发版带上同一个头之后**，再把 `ORIGIN_VERIFY_MODE` 改成 `enforce`，否则会把线上小程序全部打挂。
+
+豁免名单：`payoutCallback`（话费渠道回调，自带签名）、`payoutPoll` / `adDailySettle`（EventBridge 定时任务）。
+
+注意它只挡「直连 Lambda」；攻击者打你自己的域名时是 Worker 替他带的暗号，那条链路要靠下面的限速和保留并发兜。
+
+### 2. 验证码邮件限频（后端）
+
+`/sendEmail`、`/sendRetpEmail` 会真发 163 邮件，被刷的后果是发件账号被网易判成垃圾邮件源（授权码失效、要人工申诉）。现在三条规则：
+
+- 同一收件邮箱 60 秒冷却
+- 同一 IP 每天 20 次
+- 同一账号每天 5 次
+
+状态存在 `COMMON_AD_COIN` 的 `RATE#mail` 前缀条目上，带 `ExpireAt` 由 TTL 清，不新建表、不影响原有 `U#`/`D#`/`DEV#`/`PO#`/`CFG` 查询。DynamoDB 异常时 fail-open（放行并打日志），避免数据库抖动时把正常用户挡在门外。
+
+新增错误码：`100033` 来源校验失败、`100034` 发送过于频繁、`100035` 今日次数达上限。
+
+### 3. 还没做的（都在控制台配，不在仓库里）
+
+| 项 | 作用 | 建议 |
+| --- | --- | --- |
+| Cloudflare WAF 限速规则 | `/user/api/*` 每 IP 20 次/分钟 | 尽早配 |
+| Lambda 保留并发 = 20 | 成本硬上限，超出的调用直接 429 且不计费 | 尽早配 |
+| AWS 预算告警 $1 | 被刷当天就能收到通知 | 尽早配 |
+| Function URL 改 `AWS_IAM` + SigV4 | 唯一能在「计费之前」拒掉直连的方案 | 真有异常流量再上 |
 
 ## Applixir 相关
 

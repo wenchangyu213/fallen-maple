@@ -103,7 +103,7 @@ async function serveData(request, env) {
 }
 
 /** <任意路径>/user/api/<接口名> -> Lambda，顺带补齐 CORS（后端不返回 OPTIONS 预检头） */
-async function proxyApi(request, url) {
+async function proxyApi(request, url, env) {
   const index = url.pathname.indexOf(API_SEGMENT);
 
   if (request.method === 'OPTIONS') {
@@ -116,10 +116,15 @@ async function proxyApi(request, url) {
   const name = url.pathname.slice(index + API_SEGMENT.length).replace(/^\/+/, '');
   if (name.includes('/')) return respond({ error: 'bad api path' }, 400);
 
+  // 来源暗号：后端配置 ORIGIN_VERIFY 后，没这个头且模式为 enforce 的请求会被拒。
+  // 只从 Worker secret 读，不进仓库；未配置时不发这个头，后端也就不会校验。
+  const forwardHeaders = { 'Content-Type': request.headers.get('Content-Type') || 'application/json' };
+  if (env && env.ORIGIN_SECRET) forwardHeaders['X-Origin-Verify'] = env.ORIGIN_SECRET;
+
   try {
     const upstream = await fetch(BACKEND + name + url.search, {
       method: request.method,
-      headers: { 'Content-Type': request.headers.get('Content-Type') || 'application/json' },
+      headers: forwardHeaders,
       body: request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.text()
     });
 
@@ -142,7 +147,7 @@ export default {
     const url = new URL(request.url);
 
     // 1) 网页版用户中心的同源接口代理
-    if (url.pathname.includes(API_SEGMENT)) return proxyApi(request, url);
+    if (url.pathname.includes(API_SEGMENT)) return proxyApi(request, url, env);
 
     // 2) /data/** 静态数据开放 CORS
     if (url.pathname.startsWith('/data/')) return serveData(request, env);
