@@ -18,6 +18,8 @@ const https = require('https');
 
 const PORT = Number(process.env.PORT || 5173);
 const UPSTREAM = process.env.API_HOST || 'https://fd2w7fqcbxn5tjonr2eyg5rdk40tylhh.lambda-url.ap-northeast-1.on.aws/';
+// 与 Cloudflare Worker 保持一致：后端开了来源校验（enforce）时，本地预览也必须带这枚暗号
+const ORIGIN_SECRET = process.env.ORIGIN_VERIFY || '';
 const ROOT = __dirname;
 
 const MIME = {
@@ -40,12 +42,15 @@ function proxy(req, res) {
   req.on('data', (chunk) => chunks.push(chunk));
   req.on('end', () => {
     const body = Buffer.concat(chunks);
+    const upstreamHeaders = {
+      'Content-Type': req.headers['content-type'] || 'application/json',
+      'Content-Length': body.length
+    };
+    if (ORIGIN_SECRET) upstreamHeaders['X-Origin-Verify'] = ORIGIN_SECRET;
+
     const options = {
       method: req.method,
-      headers: {
-        'Content-Type': req.headers['content-type'] || 'application/json',
-        'Content-Length': body.length
-      }
+      headers: upstreamHeaders
     };
 
     const upstream = https.request(target, options, (upRes) => {
