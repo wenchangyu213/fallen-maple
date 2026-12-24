@@ -86,33 +86,17 @@
     });
   }
 
-  // 直连地址（同源代理不可用时的兜底）
-  function directUrl(path, useBase) {
-    var base = (useBase || CFG.originHost).replace(/\/?$/, '/');
-    if (path === CFG.host) return base;
-    if (/^https?:\/\//.test(path)) return path;
-    return base + String(path).replace(/^\/+/, '');
-  }
-
   /**
-   * 统一入口：默认走同源代理（CFG.host）
-   * 若代理不存在（静态托管没部署 _worker.js，返回 404 或网页），自动退回直连后端再试一次；
-   * 直连仍失败时会提示「后端未开启 CORS」，便于定位。
+   * 统一入口：只走同源代理（CFG.host → /user/api/）
+   * 后端已开来源校验（ORIGIN_VERIFY_MODE=enforce），只有 Cloudflare Worker 会带
+   * X-Origin-Verify 头，浏览器直连 Lambda 一定被拒 100033。
+   * 所以这里不再做「直连兜底」：代理缺失就直接报错，让问题当场暴露，
+   * 而不是悄悄退化成一条必然失败的路径。
    */
-  var directBase = null; // 直连兜底成功后记住，本页后续请求直接直连，不再每次白试一次代理
-
   function post(path, payload) {
-    if (directBase) return send(directUrl(path, directBase), payload);
     return send(url(path), payload).catch(function (error) {
-      var proxied = CFG.host !== CFG.originHost;
-      if (error && error.message === PROXY_MISS && proxied) {
-        return send(directUrl(path), payload).then(function (json) {
-          directBase = CFG.originHost;
-          return json;
-        });
-      }
       if (error && error.message === PROXY_MISS) {
-        throw new Error('接口未连通：当前站点没有同源代理，请部署 _worker.js，或改用 node server.js 本地预览');
+        throw new Error('接口未连通：当前站点没有同源代理，请确认 Worker 已部署（_worker.js），或改用 node server.js 本地预览');
       }
       throw error;
     });
