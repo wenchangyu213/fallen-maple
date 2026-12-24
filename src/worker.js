@@ -110,8 +110,11 @@ async function proxyApi(request, url) {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
 
+  // 注意：登录/注册这类 cmd 式接口打的是 `POST /user/api/`（路径以斜杠结尾、后面没有名字），
+  // 对应后端 Lambda 的根路径；REST 式接口才是 `/user/api/<name>`。
+  // 所以这里只拦截「多段路径」，空名字要放行。
   const name = url.pathname.slice(index + API_SEGMENT.length).replace(/^\/+/, '');
-  if (!name || name.includes('/')) return respond({ error: 'bad api path' }, 400);
+  if (name.includes('/')) return respond({ error: 'bad api path' }, 400);
 
   try {
     const upstream = await fetch(BACKEND + name + url.search, {
