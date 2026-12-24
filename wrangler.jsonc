@@ -21,6 +21,11 @@
     // 新增前端路由时，这里和 src/worker.js 的 SPA_ROUTES 要同时加。
     "run_worker_first": [
       "/user/api/*",
+      // /data/** 必须过 Worker：静态资源服务对 OPTIONS 只回 405，
+      // 而浏览器跨域 fetch 一旦带了非简单头（如 cache:'no-store' 带出的 Cache-Control）
+      // 就会先发预检，拿到 405 就直接判失败——capital-saga 取 activity.json 就是这么挂的。
+      // Worker 里 serveData() 会把 OPTIONS 回 204 并补 CORS，GET/HEAD 仍原样交给 ASSETS。
+      "/data/*",
       "/user/home",
       "/user/games",
       "/user/login",
