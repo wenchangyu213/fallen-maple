@@ -7,6 +7,10 @@
   "main": "./src/worker.js",
   "compatibility_date": "2026-12-24",
   "upload_source_maps": true,
+  // Workers Builds 的 Preview 构建会执行 `npx wrangler preview`，
+  // 那条命令（open beta）要求配置里有 previews 块，空对象即可。
+  // 资源、compatibility 等仍留在顶层，不用往这里搬。
+  "previews": {},
   "assets": {
     // 仓库根目录就是站点根（index.html、blogs、games、user、data 都在这里）
     "directory": "./",
