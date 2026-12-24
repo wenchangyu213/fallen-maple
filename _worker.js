@@ -1,21 +1,57 @@
 /**
- * Cloudflare Pages 高级模式 Worker：为网页版用户中心提供同源接口代理。
+ * Cloudflare Pages 高级模式 Worker（cloudflare-pages 分支专用）
  *
- * 为什么需要它：后端 Lambda 不返回 CORS 响应头，浏览器从静态站点直连会被拦截，
- * 表现为「网络请求失败」。这里把 <任意路径>/user/api/<接口名> 转发到后端，
- * 并补上 CORS 头，前端只访问同源地址即可。
+ * 一个文件顶替 Netlify 上的三件事，因为 Cloudflare 的规则和 Netlify 并不等价：
+ *   1) _redirects 的 `/user/api/* -> Lambda 200` 反代：Cloudflare 的 _redirects
+ *      **只支持站内相对地址，不能代理外部域名**，所以必须在代码里转。
+ *   2) _redirects 的用户中心干净路由回落：Cloudflare 明确写了「_redirects 里的规则
+ *      不会作用于 Functions 处理的请求」，高级模式下所有请求都进本 Worker，
+ *      所以 /user/login 这类路径的 index.html 回落也得写在代码里。
+ *   3) _headers 给 /data/** 放开的 CORS：Function 返回的响应不吃 _headers，
+ *      这里自己补。_headers 文件仍保留，给被 _routes.json 排除、直接走静态资源
+ *      的请求兜底。
  *
+ * 其余请求一律原样交回静态资源（env.ASSETS），不影响主站页面。
  * 部署：本文件放在 Pages 项目输出根目录（与 index.html、_headers 同级）。
- * 其它请求一律交回静态资源，不影响主站页面。
  */
 
 const BACKEND = 'https://fd2w7fqcbxn5tjonr2eyg5rdk40tylhh.lambda-url.ap-northeast-1.on.aws/';
 const API_SEGMENT = '/user/api/';
 
+/** 用户中心的纯前端路由（与 user/assets/js/app.js 的 ROUTES 对齐） */
+const SPA_ROUTES = new Set([
+  '/user/home',
+  '/user/games',
+  '/user/login',
+  '/user/register',
+  '/user/mine',
+  '/user/exchange',
+  '/user/earnings',
+  '/user/cdk',
+  '/user/pass',
+  '/user/reset',
+  '/user/email',
+  '/user/policy'
+]);
+
+/** 前缀型前端路由，/user/policy/0 这类带参数的要一起回落 */
+const SPA_PREFIXES = ['/user/policy/'];
+
+/** 回落目标：用户中心的单页入口 */
+const SPA_ENTRY = '/user/index.html';
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Max-Age': '86400'
+};
+
+/** /data/** 是公开只读数据（cdk 码表、活动配置），允许任意来源脚本读取 */
+const DATA_CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+  'Access-Control-Allow-Headers': '*',
   'Access-Control-Max-Age': '86400'
 };
 
@@ -26,39 +62,85 @@ function respond(payload, status) {
   });
 }
 
+/** 末尾斜杠统一去掉，再判断是不是前端路由 */
+function isSpaRoute(pathname) {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (SPA_ROUTES.has(path)) return true;
+  return SPA_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+/** 把干净链接渲染成用户中心入口，URL 保持原样（页面里的 <base> 会据此算资源路径） */
+async function serveSpa(request, url, env) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return env.ASSETS.fetch(request);
+
+  const entry = new URL(SPA_ENTRY, url.origin);
+  const res = await env.ASSETS.fetch(new Request(entry.toString(), { method: request.method, headers: request.headers }));
+  if (!res.ok) return res;
+
+  const headers = new Headers(res.headers);
+  headers.set('Content-Type', 'text/html; charset=utf-8');
+  headers.set('Cache-Control', 'no-cache');
+  return new Response(request.method === 'HEAD' ? null : res.body, { status: 200, headers });
+}
+
+/** 静态数据统一补 CORS，不依赖 _headers 是否生效 */
+async function serveData(request, env) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: DATA_CORS_HEADERS });
+  }
+
+  const res = await env.ASSETS.fetch(request);
+  const headers = new Headers(res.headers);
+  Object.keys(DATA_CORS_HEADERS).forEach((key) => headers.set(key, DATA_CORS_HEADERS[key]));
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+/** <任意路径>/user/api/<接口名> -> Lambda，顺带补齐 CORS（后端不返回 OPTIONS 预检头） */
+async function proxyApi(request, url) {
+  const index = url.pathname.indexOf(API_SEGMENT);
+
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+
+  const name = url.pathname.slice(index + API_SEGMENT.length).replace(/^\/+/, '');
+  if (!name || name.includes('/')) return respond({ error: 'bad api path' }, 400);
+
+  try {
+    const upstream = await fetch(BACKEND + name + url.search, {
+      method: request.method,
+      headers: { 'Content-Type': request.headers.get('Content-Type') || 'application/json' },
+      body: request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.text()
+    });
+
+    const body = await upstream.arrayBuffer();
+    return new Response(body, {
+      status: upstream.status,
+      headers: {
+        'Content-Type': upstream.headers.get('Content-Type') || 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        ...CORS_HEADERS
+      }
+    });
+  } catch (error) {
+    return respond({ error: 'upstream failed', message: String((error && error.message) || error) }, 502);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const index = url.pathname.indexOf(API_SEGMENT);
 
-    // 不是接口请求，原样交给静态资源
-    if (index === -1) return env.ASSETS.fetch(request);
+    // 1) 网页版用户中心的同源接口代理
+    if (url.pathname.includes(API_SEGMENT)) return proxyApi(request, url);
 
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
-    }
+    // 2) /data/** 静态数据开放 CORS
+    if (url.pathname.startsWith('/data/')) return serveData(request, env);
 
-    const name = url.pathname.slice(index + API_SEGMENT.length).replace(/^\/+/, '');
-    if (!name || name.includes('/')) return respond({ error: 'bad api path' }, 400);
+    // 3) 用户中心干净路由回落到单页入口
+    if (isSpaRoute(url.pathname)) return serveSpa(request, url, env);
 
-    try {
-      const upstream = await fetch(BACKEND + name + url.search, {
-        method: request.method,
-        headers: { 'Content-Type': request.headers.get('Content-Type') || 'application/json' },
-        body: request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.text()
-      });
-
-      const body = await upstream.arrayBuffer();
-      return new Response(body, {
-        status: upstream.status,
-        headers: {
-          'Content-Type': upstream.headers.get('Content-Type') || 'application/json; charset=utf-8',
-          'Cache-Control': 'no-store',
-          ...CORS_HEADERS
-        }
-      });
-    } catch (error) {
-      return respond({ error: 'upstream failed', message: String((error && error.message) || error) }, 502);
-    }
+    // 4) 其它一律交回静态资源
+    return env.ASSETS.fetch(request);
   }
 };

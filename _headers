@@ -1,6 +1,10 @@
-# Netlify 响应头规则：站点根目录 _headers
+# 响应头规则：站点根目录 _headers（Netlify 与 Cloudflare Pages 语法一致）
 # 目的：/data/** 下的静态数据（棱堡 cdk 码表、股市风云录活动配置等）允许任意来源的网页脚本读取。
 # 这些文件都是公开只读数据，放开 CORS 不会泄露任何密钥。
+#
+# cloudflare-pages 分支上的分工：_routes.json 把 /data/** 排除在 Worker 之外，
+# 请求直接由静态资源返回，本文件生效；万一某条请求仍进了 Worker，
+# _worker.js 里的 serveData() 也会补同样的头，两条路都通。
 
 /data/*
   Access-Control-Allow-Origin: *

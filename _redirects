@@ -1,16 +1,15 @@
-# Netlify 同源代理：/user/api/* 转发到后端，避免浏览器跨域与预检
-/user/api/*      https://fd2w7fqcbxn5tjonr2eyg5rdk40tylhh.lambda-url.ap-northeast-1.on.aws/:splat  200
-
-# 前端路由（无 # 的干净链接）：这些路径没有实体文件，统一回落到单页入口
-/user/home       /user/index.html  200
-/user/games      /user/index.html  200
-/user/login      /user/index.html  200
-/user/register   /user/index.html  200
-/user/mine       /user/index.html  200
-/user/exchange   /user/index.html  200
-/user/cdk        /user/index.html  200
-/user/pass       /user/index.html  200
-/user/reset      /user/index.html  200
-/user/email      /user/index.html  200
-/user/policy     /user/index.html  200
-/user/policy/*   /user/index.html  200
+# Cloudflare Pages 上这个文件刻意不写任何规则（cloudflare-pages 分支）。
+#
+# 原因有两条，都是 Cloudflare 与 Netlify 的差异：
+#   1) 代理只能站内：Netlify 的 `/user/api/* https://<lambda> 200` 在 Cloudflare 无效，
+#      官方文档写明「Proxying will only support relative URLs on your site.
+#      You cannot proxy external domains.」
+#   2) 规则不作用于 Functions：官方文档写明「Redirects defined in the `_redirects` file
+#      are not applied to requests served by Pages Functions」。本项目用了根目录
+#      _worker.js（高级模式），所有请求都进 Worker，_redirects 里的回落规则不会再生效。
+#
+# 所以原来的两条规则都搬进了 _worker.js：
+#   - /user/api/*      -> Lambda 同源反代 + CORS
+#   - /user/<route>    -> /user/index.html（保留原 URL，供前端 History 路由）
+#
+# 主分支仍走 Netlify，那边的 _redirects 保持原样，不要把这个文件合并回去。
