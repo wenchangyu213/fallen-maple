@@ -79,24 +79,20 @@
         .mobile-nav a:hover{background:#F6EFE6}
 
         /* ---------- Hero ---------- */
-        .hero{position:relative;padding:132px 0 72px;overflow:hidden}
+        .hero{position:relative;padding:148px 0 84px;overflow:hidden}
         .hero::before{
             content:"";position:absolute;inset:0;pointer-events:none;
             background:
                 radial-gradient(720px 400px at 88% 10%,rgba(231,162,75,.14) 0%,rgba(231,162,75,0) 62%),
                 radial-gradient(520px 320px at 4% 92%,rgba(63,94,89,.12) 0%,rgba(63,94,89,0) 70%);
         }
-        .hero-in{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
+        .hero-in{position:relative;max-width:760px;margin:0 auto;text-align:center}
         .eyebrow{display:inline-flex;align-items:center;gap:9px;background:rgba(255,255,255,.78);border:1.5px solid #EBDDC6;border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:800;color:#8A5A2A}
         .eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--cinnabar);box-shadow:0 0 0 3px rgba(181,58,43,.16)}
-        .hero h1{font-size:clamp(40px,5.2vw,64px);font-weight:900;margin:20px 0 6px}
+        .hero h1{font-size:clamp(40px,5.2vw,64px);font-weight:900;margin:22px 0 8px}
         .hero-en{font-size:14px;font-weight:800;letter-spacing:.34em;color:var(--muted);text-transform:uppercase;margin-bottom:18px}
-        .hero-lead{font-size:clamp(16px,1.4vw,18.5px);color:#5C554B;max-width:32em;font-weight:600}
-        .hero-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:28px}
-        .hero-art{position:relative;display:flex;align-items:center;justify-content:center}
-        .hero-art .plate{position:relative;width:min(320px,78%);aspect-ratio:1;border-radius:34px;background:#fff;border:1.5px solid var(--line);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;transform:rotate(-1.6deg)}
-        .hero-art .plate::after{content:"";position:absolute;inset:18px;border:1.5px dashed #EDE3D2;border-radius:24px}
-        .hero-art img{width:64%;height:64%;object-fit:contain}
+        .hero-lead{font-size:clamp(16px,1.4vw,18.5px);color:#5C554B;max-width:32em;margin:0 auto;font-weight:600}
+        .hero-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;margin-top:30px}
 
         /* ---------- 通用区块 ---------- */
         .sec{padding:80px 0}
@@ -154,18 +150,13 @@
         .copyright{text-align:center;margin-top:26px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 
         /* ---------- 响应式 ---------- */
-        @media (max-width: 900px){
-            .hero-in{grid-template-columns:1fr;gap:34px}
-            .hero-art{order:-1}
-            .hero{padding-top:110px}
-        }
         @media (max-width: 768px){
             .nav{display:none}
             .menu-btn{display:flex}
         }
         @media (max-width: 576px){
             .sec{padding:60px 0}
-            .hero{padding:96px 0 52px}
+            .hero{padding:104px 0 56px}
             .games-grid{grid-template-columns:1fr}
         }
     </style>
@@ -204,21 +195,16 @@
         <!-- Hero -->
         <section class="hero">
             <div class="wrap hero-in">
-                <div class="hero-text">
-                    <span class="eyebrow"><i></i><span data-t="heroEyebrow">独立游戏小作坊</span></span>
-                    <h1 data-t="heroTitle">落饼枫林</h1>
-                    <div class="hero-en" data-t="heroEn">Fallen Maple Studio</div>
-                    <p class="hero-lead" data-t="heroLead">几个人慢慢打磨热爱，把游戏从一个念头做到上线。</p>
-                    <div class="hero-cta">
-                        <a href="#games" class="btn btn-primary">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-                            <span data-t="heroCtaGames">浏览作品</span>
-                        </a>
-                        <a href="#contact" class="btn btn-ghost" data-t="heroCtaContact">联系我们</a>
-                    </div>
-                </div>
-                <div class="hero-art">
-                    <div class="plate"><img src="assets/logo-mark.png" alt="工作室标识"></div>
+                <span class="eyebrow"><i></i><span data-t="heroEyebrow">独立游戏小作坊</span></span>
+                <h1 data-t="heroTitle">落饼枫林</h1>
+                <div class="hero-en" data-t="heroEn">Fallen Maple Studio</div>
+                <p class="hero-lead" data-t="heroLead">几个人慢慢打磨热爱，把游戏从一个念头做到上线。</p>
+                <div class="hero-cta">
+                    <a href="#games" class="btn btn-primary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+                        <span data-t="heroCtaGames">浏览作品</span>
+                    </a>
+                    <a href="#contact" class="btn btn-ghost" data-t="heroCtaContact">联系我们</a>
                 </div>
             </div>
         </section>
