@@ -219,7 +219,11 @@
                 </div>
                 <div class="games-grid">
 
-                    <a class="game-card g-puzzle" href="https://www.pgyer.com/app/build/2499f0b714a7e8f5a155b36d8a6faa49" target="_blank" rel="noopener">
+                    <a class="game-card g-puzzle"
+                       href="https://www.pgyer.com/app/install/2499f0b714a7e8f5a155b36d8a6faa49"
+                       data-pgyer-install="https://www.pgyer.com/app/install/2499f0b714a7e8f5a155b36d8a6faa49"
+                       data-pgyer-page="https://www.pgyer.com/app/build/2499f0b714a7e8f5a155b36d8a6faa49"
+                       target="_blank" rel="noopener">
                         <div class="game-art">
                             <img src="assets/game-puzzle-bay.png" alt="拼图益次元 icon">
                             <span class="chip chip-live" data-t="live">已上线</span>
@@ -453,6 +457,14 @@
                 }
             });
         });
+
+        /* ---------- 下载分流：安卓等走 install 直装包，iOS 装不了 APK 退回 build 分发页 ---------- */
+        (function () {
+            var ios = /iPad|iPhone|iPod/.test(navigator.userAgent || "");
+            document.querySelectorAll("a[data-pgyer-page]").forEach(function (a) {
+                if (ios && a.dataset.pgyerPage) a.href = a.dataset.pgyerPage;
+            });
+        })();
 
         applyLang(lang);
     </script>
