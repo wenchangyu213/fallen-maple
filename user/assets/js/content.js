@@ -54,8 +54,8 @@
       updated: '2026-12-23',
       version: '1.0.14(15)',
       // 同股市风云录：/app/install/<aKey> 会 302 到现签的 APK 直链，点击即下载
-      downloadUrl: 'https://www.pgyer.com/app/install/715bd7eb432f83e97680167670e47039',
-      pageUrl: 'https://www.pgyer.com/app/build/715bd7eb432f83e97680167670e47039'
+      downloadUrl: 'https://www.pgyer.com/app/install/2499f0b714a7e8f5a155b36d8a6faa49',
+      pageUrl: 'https://www.pgyer.com/app/build/2499f0b714a7e8f5a155b36d8a6faa49'
     }
   ];
 
