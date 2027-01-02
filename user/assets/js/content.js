@@ -36,9 +36,9 @@
       version: '1.0.53(1053)',
       // PGYER 直装包：/app/install/<aKey> 会 302 到带签名的 APK 直链，点击即下载。
       // 换包时把 https://www.pgyer.com/app/build/<aKey> 里的 aKey 换到下面两处即可。
-      downloadUrl: 'https://www.pgyer.com/app/install/1e2b761480e448d1195b42a5846db198',
+      downloadUrl: 'https://www.pgyer.com/app/install/35bca945a9d5adb9ec055979b5cdd86e',
       // 分发页：iOS 或需要看版本信息时用它
-      pageUrl: 'https://www.pgyer.com/app/build/1e2b761480e448d1195b42a5846db198'
+      pageUrl: 'https://www.pgyer.com/app/build/35bca945a9d5adb9ec055979b5cdd86e'
     },
     {
       id: 'puzzle',
@@ -54,8 +54,8 @@
       updated: '2026-12-23',
       version: '1.0.14(15)',
       // 同股市风云录：/app/install/<aKey> 会 302 到现签的 APK 直链，点击即下载
-      downloadUrl: 'https://www.pgyer.com/app/install/2499f0b714a7e8f5a155b36d8a6faa49',
-      pageUrl: 'https://www.pgyer.com/app/build/2499f0b714a7e8f5a155b36d8a6faa49'
+      downloadUrl: 'https://www.pgyer.com/app/install/edba21d2c8846f81eb7a9cf087d95d8b',
+      pageUrl: 'https://www.pgyer.com/app/build/edba21d2c8846f81eb7a9cf087d95d8b'
     }
   ];
 
